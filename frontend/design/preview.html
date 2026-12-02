@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LineSight Copilot · design preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens (docs/DESIGN.md §2) ---------- */
+:root{
+  --base:#1C2023; --panel:#24292D; --raised:#2D3337; --well:#16191B;
+  --border:#363C41; --control:#6A747B;
+  --text:#E9ECEE; --text-2:#B6BEC4; --muted:#98A2A8;
+  --accent:#B4E34E; --on-accent:#16191B; --accent-wash:rgb(180 227 78 / .12); --accent-60:rgb(180 227 78 / .6);
+  --danger:#F7786E; --warn:#F2A33A; --info:#6AAEE8; --success:#4CC790;
+  --c1:#4A94DB; --c2:#B39A37; --c3:#BA5DB3; --c4:#32B08D; --c5:#7C63D6; --c6:#42ABC2;
+  --r-chip:2px; --r-ctl:4px; --r-panel:6px; --r-sheet:8px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --t-state:120ms ease-out; --t-rail:220ms cubic-bezier(.3,0,.2,1);
+  --sans:"Archivo", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  --shadow-float:0 8px 24px rgb(0 0 0 / .45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--base);color:var(--text);font:400 14px/21px var(--sans);font-stretch:100%;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:12.5px;line-height:16px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .t2{color:var(--text-2)}
+.cap{font-size:12px;line-height:16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:216px minmax(0,1fr) 400px;height:100vh}
+.nav{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;gap:10px;align-items:center;padding:0 var(--s4);height:64px;border-bottom:1px solid var(--border)}
+.brand-mark{width:28px;height:28px;border-radius:var(--r-ctl);background:var(--raised);display:grid;place-items:center;color:var(--text)}
+.brand b{display:block;font-weight:600;font-size:15px;line-height:18px}
+.brand span{display:block;font-size:12px;line-height:16px;color:var(--muted)}
+.nav ul{list-style:none;margin:0;padding:var(--s3) var(--s2);display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:0 10px;height:36px;border-radius:var(--r-ctl);color:var(--text-2);text-decoration:none;font-size:14px;position:relative;transition:background var(--t-state),color var(--t-state)}
+.nav a svg.i{width:20px;height:20px}
+.nav a:hover{background:var(--raised);color:var(--text)}
+.nav a[aria-current]{background:var(--raised);color:var(--text);font-weight:500}
+.nav a[aria-current]::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:2px;background:var(--text);border-radius:2px}
+.sys{margin-top:auto;border-top:1px solid var(--border);padding:var(--s4);display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px;line-height:16px}
+.sys dt{color:var(--muted)} .sys dd{margin:0;color:var(--text-2);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:0 var(--s5);border-bottom:1px solid var(--border)}
+.top h1{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.top p{margin:0;font-size:12px;line-height:16px;color:var(--muted)}
+.status{display:flex;align-items:center;gap:var(--s4);font-size:13px;color:var(--text-2)}
+.live{display:inline-flex;align-items:center;gap:6px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--success)}
+.menu-btn,.ask-btn{display:none}
+.content{flex:1;overflow:auto;padding:var(--s5);display:flex;flex-direction:column;gap:var(--s4)}
+
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-panel)}
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);padding:var(--s4) var(--s4) 0}
+.ph h2{margin:0;font-size:15px;line-height:20px;font-weight:600}
+.ph .cap{color:var(--muted)}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpi{padding:var(--s4) 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kpi+.kpi{border-left:1px solid var(--border)}
+.kpi .lab{font-size:13px;line-height:18px;color:var(--text-2)}
+.kpi .val{display:flex;align-items:baseline;gap:6px}
+.kpi .v{font-size:34px;line-height:36px;font-weight:600;font-stretch:78%;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.kpi .v.id{font-family:var(--mono);font-size:27px;font-weight:500;letter-spacing:-.02em}
+.kpi .u{color:var(--muted);font-size:14px}
+.kpi .foot{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);font-size:12px;line-height:16px;color:var(--muted)}
+.kpi .delta{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.kpi .delta.worse{color:var(--warn)}
+.kpi svg.spark{width:96px;height:24px;flex:none}
+
+/* grid */
+.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--s4);align-items:start}
+.stack{display:flex;flex-direction:column;gap:var(--s4);min-width:0}
+.chart{position:relative;padding:var(--s3) var(--s4) var(--s4)}
+.chart svg{display:block;width:100%;overflow:visible}
+.cited-key{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)}
+.cited-key i{width:10px;height:10px;border-radius:2px;outline:2px solid var(--accent);outline-offset:1px;background:var(--c1)}
+.tip{position:absolute;pointer-events:none;background:var(--raised);border:1px solid var(--border);box-shadow:var(--shadow-float);border-radius:var(--r-ctl);padding:6px 8px;font-size:12px;line-height:16px;white-space:nowrap;opacity:0;transition:opacity 80ms}
+.tip b{font-weight:600;font-variant-numeric:tabular-nums}
+.tablebtn{background:none;border:1px solid var(--control);border-radius:var(--r-ctl);height:28px;padding:0 10px;font-size:12px;color:var(--text-2);cursor:pointer}
+.tablebtn:hover{background:var(--raised);color:var(--text)}
+
+/* feed */
+.feed ol{list-style:none;margin:var(--s2) 0 0;padding:0}
+.feed li{display:grid;grid-template-columns:58px 16px minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px var(--s4);border-top:1px solid var(--border)}
+.feed li:hover{background:var(--raised)}
+.feed time{font-size:12px;line-height:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+.feed .ids{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.feed .desc{display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:18px;color:var(--text-2)}
+.feed .dt{font-size:12px;white-space:nowrap}
+.feed .st{margin-left:auto;font-family:var(--sans);font-size:12px;line-height:18px;white-space:nowrap}
+.feed li.resolved,.feed li.resolved .desc,.feed li.resolved .mono{color:var(--muted)}
+.glyph{width:12px;height:12px;margin-top:3px}
+.g-crit{color:var(--danger)} .g-high{color:var(--warn)} .g-med{color:var(--info)} .g-low{color:var(--muted)}
+
+/* ---------- copilot ---------- */
+.copilot{background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0;container-type:inline-size}
+.cp-head{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--s4);border-bottom:1px solid var(--border)}
+.cp-head h2{margin:0;font-size:15px;font-weight:600}
+.cp-head .meta{display:flex;align-items:center;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:var(--r-chip);border:1px solid var(--border);font-size:12px;color:var(--text-2);background:var(--well)}
+.cp-body{flex:1;overflow:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s4)}
+.umsg{align-self:flex-end;max-width:85%;background:var(--raised);border-radius:var(--r-panel);padding:8px 12px;font-size:14px;line-height:20px}
+
+/* the well + SFC timeline */
+.well{background:var(--well);border:1px solid var(--border);border-radius:var(--r-panel);box-shadow:inset 0 1px 0 rgb(0 0 0 / .35);padding:var(--s3) var(--s3) var(--s2)}
+.tl-head,.tl>li{display:grid;grid-template-columns:32px minmax(0,1fr) 88px;column-gap:8px}
+.tl-head{align-items:end;margin-bottom:4px}
+.tl-head .ttl{grid-column:1 / -1;margin-bottom:6px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tl-head .ttl b{font-size:13px;font-weight:600}
+.tl-head .axis{grid-column:3;display:flex;justify-content:space-between;font-size:11.5px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.replay{margin-left:auto;background:none;border:1px solid var(--control);border-radius:var(--r-ctl);height:24px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text-2);cursor:pointer}
+.replay:hover{background:var(--raised);color:var(--text)}
+.replay svg.i{width:13px;height:13px}
+.tl{list-style:none;margin:0;padding:0}
+.tl>li{position:relative;min-height:22px}
+.tl .rl{position:relative}
+.tl .tc{min-width:0;padding:5px 0 7px}
+.tl .tr-col{position:relative;background-image:linear-gradient(to right,var(--border) 1px,transparent 1px);background-size:25% 100%;border-right:1px solid var(--border)}
+/* rails */
+.r{position:absolute;top:0;bottom:0;width:2px;left:9px;background:repeating-linear-gradient(to bottom,var(--control) 0 3px,transparent 3px 6px);opacity:.7}
+.r.b{left:23px}
+.r::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleY(0);transform-origin:top;transition:transform var(--t-rail)}
+.r.on::after{transform:scaleY(1)}
+.r.on{opacity:1}
+.r.start{top:14px}
+.r.end{bottom:auto;height:14px}
+.r.jump::after{background:repeating-linear-gradient(to bottom,var(--danger) 0 3px,transparent 3px 6px)}
+/* step box */
+.box{position:absolute;top:9px;left:5px;width:10px;height:10px;background:var(--well);border:1.5px solid var(--control);z-index:1;transition:background var(--t-state),border-color var(--t-state),box-shadow var(--t-state)}
+.box.b{left:19px}
+.box.initial{outline:1px solid var(--control);outline-offset:2px}
+li.active .box{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
+li.done .box{background:var(--accent-60);border-color:transparent}
+li.done .box.initial,li.active .box.initial{outline-color:var(--accent-60)}
+li.fail .box{background:var(--danger);border-color:var(--danger)}
+/* step text */
+.sn{display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:18px;color:var(--muted)}
+li.active .sn,li.done .sn,li.fail .sn{color:var(--text)}
+.sn .d{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sd{font-size:12px;line-height:16px;color:var(--text-2);margin-top:2px}
+li:not(.active):not(.done):not(.fail) .sd{visibility:hidden}
+li.fail .sd.bad{color:var(--danger)}
+.sd .mono{font-size:11.5px}
+.sd details{margin-top:4px}
+.sd summary{cursor:pointer;color:var(--text-2);width:max-content}
+.sd summary:hover{color:var(--text)}
+.struck{margin:4px 0 0;color:var(--muted);text-decoration:line-through;text-decoration-color:rgb(247 120 110 / .7)}
+/* trace bars */
+.bar{position:absolute;top:11px;height:4px;border-radius:1px;background:var(--accent-60);width:0;transition:width linear}
+li.active .bar{background:var(--accent)}
+li.fail .bar{background:var(--danger)}
+/* transitions, parallel bars, iteration divider */
+li.tr .rl::before{content:"";position:absolute;left:3px;width:14px;height:2px;top:50%;margin-top:-1px;background:var(--control);z-index:1;transition:background var(--t-state)}
+li.tr.on .rl::before{background:var(--text-2)}
+li.tr.bad.on .rl::before{background:var(--danger)}
+li.tr .tc{font-size:12px;line-height:16px;color:var(--muted);padding:3px 0;display:flex;align-items:center;gap:6px}
+li.tr.on .tc{color:var(--text-2)}
+li.tr.bad.on .tc{color:var(--danger)}
+li.par{min-height:8px}
+li.par .rl::before,li.par .rl::after{content:"";position:absolute;left:3px;width:28px;height:1.5px;background:var(--control);transition:background var(--t-state)}
+li.par .rl::before{top:2px} li.par .rl::after{top:5.5px}
+li.par.on .rl::before,li.par.on .rl::after{background:var(--accent-60)}
+li.iter .tc{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:6px 0}
+li.iter .tc::after{content:"";flex:1;height:1px;background:var(--border)}
+
+/* answer */
+.answer{font-size:14px;line-height:21px;max-width:68ch}
+.answer p{margin:0 0 10px}
+.answer h3{margin:12px 0 4px;font-size:14px;font-weight:600}
+.answer ol{margin:0 0 10px;padding-left:20px}
+.answer li{margin-bottom:4px}
+.answer strong{font-weight:600}
+.stream{white-space:pre-wrap;color:var(--text-2)}
+.stream.rejected{color:var(--muted);text-decoration:line-through;text-decoration-color:rgb(247 120 110 / .7)}
+.caret{display:inline-block;width:2px;height:15px;background:var(--accent);vertical-align:-2px;margin-left:1px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 5px;margin:0 1px;vertical-align:1px;border-radius:var(--r-chip);border:1px solid var(--border);background:var(--raised);font-family:var(--mono);font-size:11.5px;line-height:1;color:var(--text-2);cursor:pointer}
+.chip svg.i{width:12px;height:12px;color:var(--muted)}
+.chip .k{color:var(--accent)}
+.chip:hover{border-color:var(--control);color:var(--text)}
+.hc{position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:260px;white-space:normal;text-align:left;font-family:var(--sans);font-size:12px;line-height:17px;color:var(--text-2);background:var(--raised);border:1px solid var(--border);border-radius:var(--r-panel);box-shadow:var(--shadow-float);padding:10px 12px;display:none;cursor:default}
+.hc b{display:block;color:var(--text);font-weight:600;font-size:13px;margin-bottom:2px}
+.chip:hover .hc,.chip:focus-visible .hc{display:block}
+
+/* confidence */
+.conf{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-panel);background:none;width:100%;cursor:pointer;text-align:left}
+.conf:hover{background:var(--raised)}
+.gauge{position:relative;width:120px;height:6px;display:flex;gap:2px;flex:none}
+.gauge span{height:100%;border-radius:1px}
+.gauge .z1{width:50%;background:#2D3337} .gauge .z2{width:25%;background:#3A4146} .gauge .z3{width:25%;background:#4A5258}
+.gauge .mk{position:absolute;top:-3px;width:2px;height:12px;background:var(--accent);left:78%}
+.conf .lbl{font-size:13px;line-height:18px}
+.conf .lbl b{color:var(--accent);font-weight:600}
+.conf .why{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+.comp{display:none;margin-top:6px;border:1px solid var(--border);border-radius:var(--r-panel);background:var(--raised);padding:8px 12px;font-size:12px;line-height:16px}
+.comp.open{display:grid;grid-template-columns:1fr auto;gap:6px 12px}
+.comp dt{color:var(--text-2)} .comp dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+.refs h4{margin:0 0 6px;font-size:13px;font-weight:600}
+.refs ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.refs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-width:0;gap:8px;align-items:baseline;font-size:13px;line-height:18px}
+.refs .path{display:block;font-size:12px;line-height:16px;color:var(--muted)}
+.refs .sim{font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+
+.hidden{display:none !important}
+
+/* input */
+.cp-input{flex:none;border-top:1px solid var(--border);padding:var(--s3) var(--s4) var(--s4)}
+.field{display:flex;align-items:flex-end;gap:8px;background:var(--well);border:1px solid var(--control);border-radius:var(--r-ctl);padding:6px 6px 6px 12px}
+.field:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.field textarea{flex:1;resize:none;border:0;background:none;color:var(--text);font:400 14px/20px var(--sans);padding:4px 0;height:28px;outline:none}
+.field textarea::placeholder{color:var(--muted)}
+.send{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;cursor:pointer}
+.send svg.i{stroke-width:2}
+.hint{margin:6px 0 0;font-size:12px;line-height:16px;color:var(--muted)}
+
+@media (max-width: 639px){
+  .conf .why{display:none}
+  .tl-head,.tl>li{grid-template-columns:32px minmax(0,1fr) 0}
+  .tl .tr-col{visibility:hidden;border:0}
+  .tl-head .axis{display:none}
+}
+
+/* ---------- responsive ---------- */
+@media (max-width:1439px){ .app{grid-template-columns:200px minmax(0,1fr) 360px} }
+@media (max-width:1023px){
+  .app{display:block;height:auto}
+  .nav{flex-direction:row;align-items:center;justify-content:space-between;border-right:0;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  .brand{border:0;height:56px}
+  .nav ul,.sys{display:none}
+  .menu-btn{display:grid;place-items:center;width:44px;height:44px;margin-right:var(--s2);background:none;border:0;color:var(--text-2)}
+  .top{height:auto;padding:var(--s3) var(--s4);flex-wrap:wrap}
+  .ask-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--control);border-radius:var(--r-ctl);color:var(--text);text-decoration:none;font-size:13px}
+  .status .asof{display:none}
+  .content{padding:var(--s4);overflow:visible}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .copilot{border-left:0;border-top:1px solid var(--border)}
+  .cp-body{overflow:visible}
+}
+@media (max-width:639px){
+  .kpis{grid-template-columns:minmax(0,1fr)}
+  .kpi{flex-direction:row;align-items:baseline;justify-content:space-between;padding:12px var(--s4);flex-wrap:wrap;gap:2px 12px}
+  .kpi+.kpi{border-left:0;border-top:1px solid var(--border)}
+  .kpi .val{margin-left:auto}
+  .kpi .v{font-size:26px;line-height:30px} .kpi .v.id{font-size:21px}
+  .kpi .foot{width:100%;justify-content:flex-end}
+  .kpi svg.spark{display:none}
+  .feed li{grid-template-columns:52px 14px minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0s !important;animation:none !important}
+}
+</style>
+</head>
+<body>
+<!-- lucide icon sprite (ISC licence) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-factory" viewBox="0 0 24 24"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 24 24"><path d="M14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+  <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <!-- alarm glyphs: shape + colour + word -->
+  <symbol id="g-crit" viewBox="0 0 12 12"><path d="M6 .8 11.2 6 6 11.2.8 6Z" fill="currentColor"/></symbol>
+  <symbol id="g-high" viewBox="0 0 12 12"><path d="M6 1 11.4 11H.6Z" fill="currentColor"/></symbol>
+  <symbol id="g-med" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="currentColor"/></symbol>
+  <symbol id="g-low" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- ======== sidebar ======== -->
+  <aside class="nav" aria-label="Main">
+    <div class="brand">
+      <div class="brand-mark"><svg class="i"><use href="#i-factory"/></svg></div>
+      <div><b>LineSight Copilot</b><span>Plant engineering</span></div>
+    </div>
+    <button class="menu-btn" aria-label="Open navigation"><svg class="i" style="width:20px;height:20px"><use href="#i-menu"/></svg></button>
+    <ul>
+      <li><a href="#" aria-current="page"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a></li>
+      <li><a href="#"><svg class="i"><use href="#i-file"/></svg>Documents</a></li>
+      <li><a href="#"><svg class="i"><use href="#i-flask"/></svg>Evals</a></li>
+      <li><a href="#"><svg class="i"><use href="#i-history"/></svg>Run history</a></li>
+    </ul>
+    <dl class="sys" aria-label="System status">
+      <dt>LLM</dt><dd class="mono" style="font-size:11.5px">claude-sonnet-5-5</dd>
+      <dt>Database</dt><dd class="num">12 ms</dd>
+      <dt>Domain</dt><dd>manufacturing</dd>
+      <dt>Demo replay</dt><dd>3 recordings</dd>
+    </dl>
+  </aside>
+
+  <!-- ======== main ======== -->
+  <div class="main">
+    <header class="top">
+      <div>
+        <h1>Overview</h1>
+        <p>Ops copilot for plant engineers</p>
+      </div>
+      <div class="status">
+        <span class="live" role="status"><i aria-hidden="true"></i>Live</span>
+        <span class="asof muted num">as of 14:32:08</span>
+        <a class="ask-btn" href="#copilot"><svg class="i"><use href="#i-msg"/></svg>Ask copilot</a>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="panel kpis" aria-label="Key figures">
+        <div class="kpi">
+          <div class="lab">Open incidents</div>
+          <div class="val"><span class="v">3</span></div>
+          <div class="foot"><span class="delta worse"><svg class="glyph" viewBox="0 0 12 12" style="width:9px;height:9px;margin:0"><use href="#g-high"/></svg>+1 vs 24 h</span><svg class="spark" data-spark="open"></svg></div>
+        </div>
+        <div class="kpi">
+          <div class="lab">MTTR (30 d)</div>
+          <div class="val"><span class="v">38.4</span><span class="u">min</span></div>
+          <div class="foot"><span class="delta">▼ 2.1 vs 24 h</span><svg class="spark" data-spark="mttr"></svg></div>
+        </div>
+        <div class="kpi">
+          <div class="lab">Top failing machine</div>
+          <div class="val"><span class="v id">CAP-301</span></div>
+          <div class="foot"><span class="delta worse"><svg class="glyph" viewBox="0 0 12 12" style="width:9px;height:9px;margin:0"><use href="#g-high"/></svg>14 incidents, 30 d</span><svg class="spark" data-spark="top"></svg></div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <div class="stack">
+          <section class="panel" aria-labelledby="h-down">
+            <div class="ph">
+              <h2 id="h-down">Downtime by machine, 7 days</h2>
+              <span class="cited-key"><i aria-hidden="true"></i>Cited in answer</span>
+            </div>
+            <div class="chart" id="chart-down"><div class="tip"></div></div>
+          </section>
+          <section class="panel" aria-labelledby="h-vib">
+            <div class="ph">
+              <h2 id="h-vib">Capper vibration, <span class="mono" style="font-size:14px">CAP-301</span>, 24 h</h2>
+              <button class="tablebtn">View as table</button>
+            </div>
+            <div class="chart" id="chart-vib"><div class="tip"></div></div>
+          </section>
+        </div>
+
+        <section class="panel feed" aria-labelledby="h-feed">
+          <div class="ph"><h2 id="h-feed">Incidents</h2><span class="cap">Newest first</span></div>
+          <ol>
+            <li><time>14:31:52</time><svg class="glyph g-crit"><use href="#g-crit"/></svg>
+              <div><div class="ids"><span class="mono">INC-1057</span><span class="mono t2">CAP-301</span><span class="st"><span class="sr-only">Critical, </span>Open</span></div><div class="desc">Capper torque drift</div></div></li>
+            <li class="resolved"><time>14:12:07</time><svg class="glyph g-med"><use href="#g-med"/></svg>
+              <div><div class="ids"><span class="mono">INC-1056</span><span class="mono">CNV-301</span><span class="st"><span class="sr-only">Medium, </span>Resolved</span></div><div class="desc">Conveyor belt jam<span class="dt num">18 min down</span></div></div></li>
+            <li><time>13:58:40</time><svg class="glyph g-high"><use href="#g-high"/></svg>
+              <div><div class="ids"><span class="mono">INC-1055</span><span class="mono t2">FIL-301</span><span class="st"><span class="sr-only">High, </span>Open</span></div><div class="desc">Filler valve clog</div></div></li>
+            <li class="resolved"><time>13:20:15</time><svg class="glyph g-low"><use href="#g-low"/></svg>
+              <div><div class="ids"><span class="mono">INC-1054</span><span class="mono">LBL-202</span><span class="st"><span class="sr-only">Low, </span>Resolved</span></div><div class="desc">PLC comms timeout<span class="dt num">6 min down</span></div></div></li>
+            <li class="resolved"><time>12:47:03</time><svg class="glyph g-high"><use href="#g-high"/></svg>
+              <div><div class="ids"><span class="mono">INC-1053</span><span class="mono">CAP-301</span><span class="st"><span class="sr-only">High, </span>Resolved</span></div><div class="desc">Capper torque drift<span class="dt num">52 min down</span></div></div></li>
+            <li class="resolved"><time>12:05:41</time><svg class="glyph g-med"><use href="#g-med"/></svg>
+              <div><div class="ids"><span class="mono">INC-1052</span><span class="mono">CNV-201</span><span class="st"><span class="sr-only">Medium, </span>Resolved</span></div><div class="desc">Drive overload<span class="dt num">34 min down</span></div></div></li>
+            <li><time>11:40:19</time><svg class="glyph g-med"><use href="#g-med"/></svg>
+              <div><div class="ids"><span class="mono">INC-1051</span><span class="mono t2">FIL-102</span><span class="st"><span class="sr-only">Medium, </span>Open</span></div><div class="desc">Filler valve clog</div></div></li>
+          </ol>
+          <p class="cap muted" style="margin:0;padding:10px 16px;border-top:1px solid var(--border)">◆ Critical &nbsp; ▲ High &nbsp; ● Medium &nbsp; ○ Low</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======== copilot ======== -->
+  <aside class="copilot" id="copilot" aria-label="Copilot">
+    <div class="cp-head">
+      <h2>Copilot</h2>
+      <div class="meta"><span class="badge">Live run</span><span class="badge mono" style="font-size:11.5px">claude-sonnet-5-5</span></div>
+    </div>
+
+    <div class="cp-body">
+      <div class="umsg">Why does line 3 keep stopping and what should we do?</div>
+
+      <div class="well" aria-label="Agent run">
+        <div class="tl-head">
+          <div class="ttl"><b>Agent run</b><span class="cap muted num" id="run-meta">9.1 s, 2 iterations</span>
+            <button class="replay" id="replay"><svg class="i"><use href="#i-replay"/></svg>Replay</button></div>
+          <div class="axis" aria-hidden="true"><span>0 s</span><span>9.1 s</span></div>
+        </div>
+        <ol class="tl" id="tl" aria-live="polite">
+          <!-- iteration 1 -->
+          <li class="step" data-t0="0.05" data-t1="1.17">
+            <div class="rl"><span class="r start" data-t="0.05"></span><span class="box initial"></span></div>
+            <div class="tc"><div class="sn"><span>Plan</span><span class="d">1.12 s</span></div>
+              <div class="sd">Needs line 3 incident history, downtime share by machine and manual guidance.</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="par" data-t="1.17"><div class="rl"></div><div></div><div class="tr-col"></div></li>
+          <li class="step" data-t0="1.17" data-t1="1.58">
+            <div class="rl"><span class="r" data-t="1.17"></span><span class="r b" data-t="1.17"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Search manuals</span><span class="d">0.41 s</span></div>
+              <div class="sd">“capper torque drift stoppage causes”<br>6 chunks, best match 0.83</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="step" data-t0="1.17" data-t1="1.35">
+            <div class="rl"><span class="r" data-t="1.17"></span><span class="r b" data-t="1.17"></span><span class="box b"></span></div>
+            <div class="tc"><div class="sn"><span>Query records</span><span class="d">0.18 s</span></div>
+              <div class="sd"><span class="mono">incidents_by_line</span> line 3, 30 days<br>37 rows</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="step" data-t0="1.35" data-t1="1.36">
+            <div class="rl"><span class="r" data-t="1.17"></span><span class="r b" data-t="1.35"></span><span class="box b"></span></div>
+            <div class="tc"><div class="sn"><span>Compute stats</span><span class="d">4 ms</span></div>
+              <div class="sd">Share of downtime by machine: <span class="mono">CAP-301</span> 41.7%</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="par" data-t="1.58"><div class="rl"></div><div></div><div class="tr-col"></div></li>
+          <li class="tr" data-t="1.59">
+            <div class="rl"><span class="r" data-t="1.58"></span></div>
+            <div class="tc">Evidence ok: best match 0.83, 37 rows</div>
+            <div class="tr-col"></div>
+          </li>
+          <li class="step" data-t0="1.60" data-t1="4.10">
+            <div class="rl"><span class="r" data-t="1.59"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Draft answer v1</span><span class="d">2.50 s</span></div>
+              <div class="sd">First token at 2.4 s
+                <details><summary>Show rejected draft</summary><p class="struck">…which accounts for 62.6% of line downtime across 14 incidents [K1]…</p></details></div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="step" data-t0="4.10" data-t1="4.12" data-final="fail">
+            <div class="rl"><span class="r" data-t="4.10"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Check numbers</span><span class="d">18 ms</span></div>
+              <div class="sd bad">4 of 5 verified. <span class="mono">62.6%</span> is not in the evidence; closest is <span class="mono">K1</span> 41.7%.</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="tr bad" data-t="4.13">
+            <div class="rl"><span class="r jump" data-t="4.12"></span></div>
+            <div class="tc"><svg class="i" style="width:14px;height:14px"><use href="#i-jump"/></svg>Back to Plan with the critic's feedback</div>
+            <div class="tr-col"></div>
+          </li>
+          <!-- iteration 2 -->
+          <li class="iter" data-t="4.14"><div class="rl"><span class="r jump" data-t="4.13"></span></div><div class="tc">Iteration 2</div><div class="tr-col"></div></li>
+          <li class="step" data-t0="4.15" data-t1="4.95">
+            <div class="rl"><span class="r" data-t="4.14"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Plan</span><span class="d">0.80 s</span></div>
+              <div class="sd">Redraft using <span class="mono">K1</span> 41.7%. No new tool calls.</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="step" data-t0="4.95" data-t1="8.95">
+            <div class="rl"><span class="r" data-t="4.95"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Draft answer v2</span><span class="d">4.00 s</span></div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="step" data-t0="8.95" data-t1="8.97">
+            <div class="rl"><span class="r" data-t="8.95"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Check numbers</span><span class="d">16 ms</span></div>
+              <div class="sd">5 of 5 verified</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+          <li class="tr" data-t="8.98">
+            <div class="rl"><span class="r" data-t="8.97"></span></div>
+            <div class="tc"><svg class="i" style="width:14px;height:14px;color:var(--accent)"><use href="#i-check"/></svg>Pass</div>
+            <div class="tr-col"></div>
+          </li>
+          <li class="step" data-t0="9.00" data-t1="9.10">
+            <div class="rl"><span class="r end" data-t="8.98"></span><span class="box"></span></div>
+            <div class="tc"><div class="sn"><span>Respond</span><span class="d">0.10 s</span></div>
+              <div class="sd">Citations, records and confidence attached</div></div>
+            <div class="tr-col"><span class="bar"></span></div>
+          </li>
+        </ol>
+      </div>
+
+      <!-- streaming area (used during replay) -->
+      <div class="answer hidden" id="stream-wrap" aria-busy="true"><span class="stream" id="stream"></span><span class="caret" aria-hidden="true"></span></div>
+
+      <!-- final answer -->
+      <div id="final">
+        <div class="answer">
+          <h3 style="margin-top:0">Likely cause</h3>
+          <p>Most line 3 stoppages come from capper torque drift on <span class="mono">CAP-301</span>: it accounts for 41.7% of line downtime across 14 incidents
+            <button class="chip" aria-label="Stat K1"><svg class="i"><use href="#i-sigma"/></svg><span class="k">K1</span>
+              <span class="hc" role="tooltip"><b>Share of downtime by machine</b>Dataset q1, <span class="mono">incidents_by_line</span>, 37 rows. <span class="mono">CAP-301</span> 41.7%, n = 14. Next: <span class="mono">CNV-301</span> 19.0%.</span></button>,
+            and the latest one is still open
+            <button class="chip" aria-label="Record INC-1057"><svg class="i"><use href="#i-db"/></svg>INC-1057</button>.
+            The CT-200 manual names two causes for this fault: worn clutch pads and supply air below 5.5 bar
+            <button class="chip" aria-label="Source S2"><svg class="i"><use href="#i-book"/></svg><span class="k">S2</span>
+              <span class="hc" role="tooltip"><b>CT-200 Capper Manual</b>4 Troubleshooting › 4.2 Torque drift, page 3, match 0.83<br><br>“Torque drift (TRQ-02) is most often caused by worn clutch pads or by supply air falling below 5.5 bar at the capper inlet…”</span></button>.
+            The last fix on this machine replaced the clutch pads
+            <button class="chip" aria-label="Record INC-1053"><svg class="i"><use href="#i-db"/></svg>INC-1053</button>.</p>
+          <h3>What to do</h3>
+          <ol>
+            <li>Replace the <span class="mono">CAP-301</span> clutch pads and recalibrate torque <button class="chip" aria-label="Source S2"><svg class="i"><use href="#i-book"/></svg><span class="k">S2</span></button></li>
+            <li>Check the supply-air regulator and hold it at 6.0 bar <button class="chip" aria-label="Source S3"><svg class="i"><use href="#i-book"/></svg><span class="k">S3</span></button></li>
+            <li>Stop the capper if vibration passes 7.1 mm/s <button class="chip" aria-label="Source S2"><svg class="i"><use href="#i-book"/></svg><span class="k">S2</span></button></li>
+          </ol>
+        </div>
+
+        <button class="conf" id="conf" aria-expanded="false" aria-controls="comp">
+          <span class="gauge" aria-hidden="true"><span class="z1"></span><span class="z2"></span><span class="z3"></span><i class="mk"></i></span>
+          <span class="lbl"><b>High</b> confidence <span class="num">0.78</span></span>
+          <span class="why">How is this scored?</span>
+        </button>
+        <dl class="comp" id="comp">
+          <dt>Sources</dt><dd>0.81 average match</dd>
+          <dt>Data</dt><dd>Records cited</dd>
+          <dt>Numbers</dt><dd>5 of 5 verified</dd>
+          <dt>Revisions</dt><dd>1 (score × 0.9)</dd>
+        </dl>
+
+        <div class="refs" style="margin-top:16px">
+          <h4>Sources</h4>
+          <ul>
+            <li><span class="chip"><svg class="i"><use href="#i-book"/></svg><span class="k">S2</span></span><span>CT-200 Capper Manual<span class="path">4 Troubleshooting › 4.2 Torque drift, page 3</span></span><span class="sim">0.83</span></li>
+            <li><span class="chip"><svg class="i"><use href="#i-book"/></svg><span class="k">S3</span></span><span>Line 3 Troubleshooting Guide<span class="path">3 Pneumatics › 3.4 Supply air</span></span><span class="sim">0.79</span></li>
+          </ul>
+          <h4>Records</h4>
+          <ul>
+            <li><span class="chip"><svg class="i"><use href="#i-db"/></svg>INC-1057</span><span>Capper torque drift<span class="path">Open since 14:31</span></span><span></span></li>
+            <li><span class="chip"><svg class="i"><use href="#i-db"/></svg>INC-1053</span><span>Capper torque drift<span class="path">Resolved after 52 min, clutch pads replaced</span></span><span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <form class="cp-input" onsubmit="event.preventDefault()">
+      <label class="field">
+        <span class="sr-only">Ask the copilot</span>
+        <textarea rows="1" placeholder="Ask about incidents, machines or manuals"></textarea>
+        <button class="send" type="submit" aria-label="Send"><svg class="i"><use href="#i-up"/></svg></button>
+      </label>
+      <p class="hint">Answers cite manuals and records. Numbers are checked against the data.</p>
+    </form>
+  </aside>
+</div>
+
+<script>
+/* ---------------- deterministic data ---------------- */
+let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+/* sparklines */
+const sparks = {
+  open: [1,1,2,2,1,1,2,2,2,3,2,2,2,2,1,2,2,2,3,3,2,2,2,2,2,2,3,3,2,2,2,3,3,3,2,2,2,3,3,3,3,2,2,2,3,3,3,3],
+  mttr: Array.from({length:48},(_,i)=>41.8 - i*0.07 + (rnd()-.5)*0.6),
+  top:  Array.from({length:48},(_,i)=>10 + Math.floor(i/12) + (i>40?1:0)),
+};
+document.querySelectorAll("svg.spark").forEach(s => {
+  const d = sparks[s.dataset.spark], W = 96, H = 24, lo = Math.min(...d), hi = Math.max(...d);
+  const y = v => H - 3 - (v - lo) / ((hi - lo) || 1) * (H - 6);
+  const pts = d.map((v, i) => `${(i / (d.length - 1) * (W - 4)).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("aria-hidden", "true");
+  s.append(el("polyline", {points: pts, fill: "none", stroke: css("--muted"), "stroke-width": 1.5, "stroke-linejoin": "round"}));
+  const last = pts.split(" ").pop().split(",");
+  s.append(el("circle", {cx: last[0], cy: last[1], r: 2, fill: css("--text-2")}));
+});
+
+/* bar chart: downtime by machine (7 d) */
+const down = [["CAP-301","Capper 3",412],["CNV-301","Conveyor 3",188],["FIL-301","Filler 3",141],["LBL-202","Labeler 2",96],["FIL-102","Filler 1",74],["CNV-201","Conveyor 2",58],["CAP-101","Capper 1",41]];
+const cited = new Set(["CAP-301"]);
+function drawBars() {
+  const host = document.getElementById("chart-down"), tip = host.querySelector(".tip");
+  host.querySelector("svg")?.remove();
+  const W = host.clientWidth - 32, rowH = 26, gap = 2, labW = 68, valW = 56, top = 4;
+  const H = top + down.length * (rowH + gap) + 22, max = 450, x = v => labW + v / max * (W - labW - valW);
+  const s = el("svg", {width: W, height: H, role: "img", "aria-label": "Downtime by machine over 7 days. CAP-301 412 minutes, CNV-301 188, FIL-301 141, LBL-202 96, FIL-102 74, CNV-201 58, CAP-101 41."});
+  [0,100,200,300,400].forEach(t => {
+    s.append(el("line", {x1: x(t), x2: x(t), y1: top, y2: H - 20, stroke: css("--border")}));
+    s.append(el("text", {x: x(t), y: H - 6, "text-anchor": "middle", fill: css("--muted"), "font-size": 11.5, "font-family": "Archivo", style: "font-variant-numeric:tabular-nums"}, t === 400 ? "400 min" : t));
+  });
+  down.forEach(([id, name, v], i) => {
+    const y0 = top + i * (rowH + gap), bh = 16, by = y0 + (rowH - bh) / 2, x1 = x(v), x0 = labW, r = 4;
+    s.append(el("text", {x: 0, y: y0 + rowH / 2 + 4, fill: css("--text-2"), "font-size": 12, "font-family": "IBM Plex Mono"}, id));
+    // rounded data end, square baseline
+    const p = `M${x0},${by} H${x1 - r} Q${x1},${by} ${x1},${by + r} V${by + bh - r} Q${x1},${by + bh} ${x1 - r},${by + bh} H${x0} Z`;
+    const bar = el("path", {d: p, fill: css("--c1")});
+    s.append(bar);
+    if (cited.has(id)) s.append(el("path", {d: p, fill: "none", stroke: css("--accent"), "stroke-width": 2, transform: "", "vector-effect": "non-scaling-stroke", style: "outline-offset:2px"}));
+    s.append(el("text", {x: x1 + 8, y: y0 + rowH / 2 + 4, fill: css("--text"), "font-size": 12.5, "font-family": "Archivo", style: "font-variant-numeric:tabular-nums"}, v));
+    const hit = el("rect", {x: 0, y: y0, width: W, height: rowH, fill: "transparent"});
+    hit.addEventListener("mousemove", e => { tip.innerHTML = `<span class="mono">${id}</span> ${name}<br><b>${v} min</b> downtime, 7 days${cited.has(id) ? "<br>Cited in answer as K1" : ""}`; tip.style.opacity = 1; tip.style.left = (x1 + 24) + "px"; tip.style.top = (y0 + 4) + "px"; });
+    hit.addEventListener("mouseleave", () => tip.style.opacity = 0);
+    s.append(hit);
+  });
+  host.prepend(s);
+}
+
+/* line chart: CAP-301 vibration (24 h, 10-min points) */
+const vib = [];
+for (let i = 0; i <= 144; i++) {
+  const mins = 14 * 60 + 30 - (144 - i) * 10, t = ((mins % 1440) + 1440) % 1440;
+  let v = 3.1 + (rnd() - .5) * 0.6;
+  if (t >= 600 && t < 767) v = 3.1 + (t - 600) / 167 * 4.4 + (rnd() - .5) * 0.4;      // ramp before INC-1053
+  if (t >= 767 && t < 820) v = 0;                                                     // stopped 12:47-13:39
+  if (t >= 820 && t < 830) v = 2.9;
+  if (t >= 830 && t <= 870) v = 3.0 + (t - 830) / 40 * 4.4;                           // drift into INC-1057
+  vib.push({t, v: Math.max(0, +v.toFixed(1))});
+}
+const hhmm = t => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+function drawLine() {
+  const host = document.getElementById("chart-vib"), tip = host.querySelector(".tip");
+  host.querySelector("svg")?.remove();
+  const W = host.clientWidth - 32, H = 190, L = 34, R = 8, T = 8, B = 22, ALARM = 7.1;
+  const x = i => L + i / 144 * (W - L - R), y = v => T + (1 - v / 10) * (H - T - B);
+  const s = el("svg", {width: W, height: H, role: "img", "aria-label": "CAP-301 vibration over 24 hours. Baseline about 3 mm/s, ramped past the 7.1 mm/s alarm before the 12:47 stop, stopped until 13:39, and is now at 7.4 mm/s."});
+  // stopped band
+  const sIdx = vib.findIndex(p => p.t === 770), eIdx = vib.findIndex(p => p.t === 820);
+  s.append(el("rect", {x: x(sIdx), y: T, width: x(eIdx) - x(sIdx), height: H - T - B, fill: css("--raised")}));
+  s.append(el("text", {x: x(sIdx) - 6, y: T + 12, "text-anchor": "end", fill: css("--muted"), "font-size": 11.5, "font-family": "Archivo"}, "Stopped 12:47-13:39"));
+  [0, 3, 6, 9].forEach(v => {
+    s.append(el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css("--border")}));
+    s.append(el("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 11.5, "font-family": "Archivo", style: "font-variant-numeric:tabular-nums"}, v));
+  });
+  // alarm limit
+  s.append(el("line", {x1: L, x2: W - R, y1: y(ALARM), y2: y(ALARM), stroke: css("--danger"), "stroke-dasharray": "5 4", "stroke-width": 1.5}));
+  s.append(el("text", {x: L + 6, y: y(ALARM) - 6, fill: css("--danger"), "font-size": 12, "font-family": "Archivo"}, "Alarm 7.1 mm/s"));
+  // x labels
+  (W < 420 ? [[48, "22:30"], [96, "06:30"], [144, "Now"]] : [[24, "18:30"], [60, "00:30"], [96, "06:30"], [132, "12:30"], [144, "Now"]]).forEach(([i, lab]) =>
+    s.append(el("text", {x: x(i), y: H - 6, "text-anchor": i === 144 ? "end" : "middle", fill: css("--muted"), "font-size": 11.5, "font-family": "Archivo", style: "font-variant-numeric:tabular-nums"}, lab)));
+  const segs = [[]]; vib.forEach((p, i) => { if (p.v === 0) { if (segs.at(-1).length) segs.push([]); } else segs.at(-1).push(`${x(i).toFixed(1)},${y(p.v).toFixed(1)}`); });
+  segs.filter(g => g.length).forEach(g => s.append(el("polyline", {points: g.join(" "), fill: "none", stroke: css("--c1"), "stroke-width": 2, "stroke-linejoin": "round"})));
+  // last point above alarm: danger dot with surface ring
+  const lp = vib[144];
+  s.append(el("circle", {cx: x(144), cy: y(lp.v), r: 4.5, fill: css("--danger"), stroke: css("--panel"), "stroke-width": 2}));
+  // crosshair
+  const ch = el("line", {y1: T, y2: H - B, stroke: css("--text-2"), "stroke-width": 1, opacity: 0});
+  const dot = el("circle", {r: 4, fill: css("--c1"), stroke: css("--panel"), "stroke-width": 2, opacity: 0});
+  s.append(ch, dot);
+  const hit = el("rect", {x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent"});
+  hit.addEventListener("mousemove", e => {
+    const bx = s.getBoundingClientRect().left, i = Math.max(0, Math.min(144, Math.round((e.clientX - bx - L) / (W - L - R) * 144))), p = vib[i];
+    ch.setAttribute("x1", x(i)); ch.setAttribute("x2", x(i)); ch.setAttribute("opacity", .5);
+    dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(p.v)); dot.setAttribute("opacity", 1);
+    tip.innerHTML = `${hhmm(p.t)}<br><b>${p.v === 0 ? "Stopped" : p.v.toFixed(1) + " mm/s"}</b>${p.v > ALARM ? " above alarm" : ""}`;
+    tip.style.opacity = 1; tip.style.left = Math.min(x(i) + 28, W - 90) + "px"; tip.style.top = "20px";
+  });
+  hit.addEventListener("mouseleave", () => { tip.style.opacity = 0; ch.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+  s.append(hit);
+  host.prepend(s);
+}
+const redraw = () => { drawBars(); drawLine(); };
+redraw(); new ResizeObserver(redraw).observe(document.querySelector(".grid"));
+
+/* ---------------- SFC timeline ---------------- */
+const RUN = 9.1, tl = document.getElementById("tl");
+const steps = [...tl.querySelectorAll("li.step")];
+const lights = [...tl.querySelectorAll("[data-t]")];
+function placeBars(final) {
+  steps.forEach(li => {
+    const b = li.querySelector(".bar"), t0 = +li.dataset.t0, t1 = +li.dataset.t1;
+    b.style.left = (t0 / RUN * 100) + "%";
+    b.style.minWidth = "2px";
+    b.style.transitionDuration = "0s";
+    b.style.width = final ? ((t1 - t0) / RUN * 100) + "%" : "0";
+  });
+}
+function finalState() {
+  placeBars(true);
+  steps.forEach(li => { li.classList.remove("active"); li.classList.add(li.dataset.final === "fail" ? "fail" : "done"); });
+  lights.forEach(n => n.classList.add("on"));
+}
+finalState();
+
+/* replay: the single orchestrated moment */
+const streamWrap = document.getElementById("stream-wrap"), stream = document.getElementById("stream"), finalEl = document.getElementById("final");
+const DRAFT1 = "Most line 3 stoppages come from capper torque drift on CAP-301, which accounts for 62.6% of line downtime across 14 incidents [K1]. The CT-200 manual names worn clutch pads and supply air below 5.5 bar as the causes [S2]…";
+const DRAFT2 = "Likely cause\nMost line 3 stoppages come from capper torque drift on CAP-301: it accounts for 41.7% of line downtime across 14 incidents [K1], and the latest one is still open [R:INC-1057]. The CT-200 manual names two causes for this fault: worn clutch pads and supply air below 5.5 bar [S2]. The last fix on this machine replaced the clutch pads [R:INC-1053].\n\nWhat to do\n1. Replace the CAP-301 clutch pads and recalibrate torque [S2]\n2. Check the supply-air regulator and hold it at 6.0 bar [S3]\n3. Stop the capper if vibration passes 7.1 mm/s [S2]";
+let timers = [];
+const at = (s, fn) => timers.push(setTimeout(fn, s * 1000));
+function typeInto(text, from, to) {
+  const n = Math.ceil((to - from) / 0.03);
+  for (let k = 1; k <= n; k++) at(from + k * 0.03, () => { stream.textContent = text.slice(0, Math.round(text.length * k / n)); });
+}
+document.getElementById("replay").addEventListener("click", () => {
+  timers.forEach(clearTimeout); timers = [];
+  steps.forEach(li => li.classList.remove("active", "done", "fail"));
+  lights.forEach(n => n.classList.remove("on"));
+  placeBars(false);
+  finalEl.classList.add("hidden"); streamWrap.classList.remove("hidden");
+  stream.textContent = ""; stream.classList.remove("rejected");
+  document.getElementById("run-meta").textContent = "Running";
+  lights.forEach(n => at(+n.dataset.t, () => n.classList.add("on")));
+  steps.forEach(li => {
+    const t0 = +li.dataset.t0, t1 = +li.dataset.t1, b = li.querySelector(".bar");
+    at(t0, () => { li.classList.add("active"); b.style.transitionDuration = (t1 - t0) + "s"; b.style.width = ((t1 - t0) / RUN * 100) + "%"; });
+    at(t1, () => { li.classList.remove("active"); li.classList.add(li.dataset.final === "fail" ? "fail" : "done"); });
+  });
+  typeInto(DRAFT1, 2.41, 4.08);
+  at(4.12, () => stream.classList.add("rejected"));
+  at(4.95, () => { stream.textContent = ""; stream.classList.remove("rejected"); });
+  typeInto(DRAFT2, 5.0, 8.93);
+  at(9.12, () => { streamWrap.classList.add("hidden"); finalEl.classList.remove("hidden"); document.getElementById("run-meta").textContent = "9.1 s, 2 iterations"; });
+});
+
+/* confidence popover */
+const conf = document.getElementById("conf"), comp = document.getElementById("comp");
+conf.addEventListener("click", () => { const o = comp.classList.toggle("open"); conf.setAttribute("aria-expanded", o); });
+</script>
+</body>
+</html>

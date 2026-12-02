@@ -1,0 +1,731 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operations Overview — ForgeOps AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#111318',
+        'on-background': '#F1F5F9',
+        'surface': '#171A21',
+        'on-surface': '#F1F5F9',
+        'surface-elevated': '#1D212A',
+        'on-surface-elevated': '#F1F5F9',
+        'surface-overlay': '#242934',
+        'on-surface-overlay': '#F1F5F9',
+        'on-surface-secondary': '#94A3B8',
+        'on-surface-muted': '#8492A8',
+        'border-subtle': '#262B36',
+        'border-strong': '#353C4B',
+        'primary': '#A3E635',
+        'on-primary': '#111318',
+        'primary-container': '#1E2D12',
+        'on-primary-container': '#A3E635',
+        'warning': '#F59E0B',
+        'on-warning': '#111318',
+        'warning-container': '#2C2210',
+        'on-warning-container': '#FBBF24',
+        'critical': '#EF4444',
+        'on-critical': '#111318',
+        'critical-container': '#2D1619',
+        'on-critical-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#111318',
+        'info-container': '#132634',
+        'on-info-container': '#7DD3FC',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'kpi': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'kpi-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased selection:bg-primary selection:text-on-primary">
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-full lg:w-52 lg:min-h-[1024px] shrink-0 bg-surface border-b lg:border-b-0 lg:border-r border-border-subtle flex flex-col justify-between" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-14 px-lg flex items-center justify-between border-b border-border-subtle">
+          <div class="flex items-center gap-sm">
+            <div class="w-7 h-7 rounded bg-primary-container border border-primary/30 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 3.5H14V6H6.5V8H12V10.5H6.5V13.5H2V3.5Z" fill="#A3E635"></path>
+                <rect x="9.5" y="11" width="4.5" height="2.5" fill="#A3E635" fill-opacity="0.45"></rect>
+              </svg>
+            </div>
+            <div class="flex items-center gap-xs">
+              <span class="font-title text-title-md text-on-surface tracking-tight" data-design-text-token="title-md">ForgeOps</span>
+              <span class="font-mono text-mono-sm text-primary bg-primary-container px-xs py-0 rounded-sm" data-design-text-token="mono-sm">AI</span>
+            </div>
+          </div>
+          <button type="button" aria-label="Toggle navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded bg-surface-elevated border border-border-subtle text-on-surface-secondary" onclick="document.getElementById(&#39;sidebar-nav&#39;).classList.toggle(&#39;hidden&#39;)">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav id="sidebar-nav" aria-label="Main navigation" class="hidden lg:block p-md">
+          <ul data-component-id="list-interactive" data-component-type="list" data-component-variant="interactive" class="flex flex-col gap-xs">
+            <li>
+              <a href="#overview" aria-current="page" class="flex items-center justify-between gap-sm px-md py-sm rounded bg-primary-container text-on-primary-container border border-primary/25 font-label text-label-md">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+                  <span data-design-text-token="label-md">Overview</span>
+                </span>
+                <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+              </a>
+            </li>
+            <li>
+              <a href="#copilot" class="flex items-center justify-between gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+                  <span data-design-text-token="label-md">AI Copilot</span>
+                </span>
+              </a>
+            </li>
+            <li>
+              <a href="#machines" class="flex items-center justify-between gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">precision_manufacturing</span>
+                  <span data-design-text-token="label-md">Machines</span>
+                </span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">48</span>
+              </a>
+            </li>
+            <li>
+              <a href="#incidents" class="flex items-center justify-between gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>
+                  <span data-design-text-token="label-md">Incidents</span>
+                </span>
+                <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-5 px-xs py-0 rounded-sm bg-critical-container text-on-critical-container font-mono text-mono-sm tabular-nums">
+                  <span data-design-text-token="mono-sm">12</span>
+                </span>
+              </a>
+            </li>
+            <li>
+              <a href="#knowledge-base" class="flex items-center justify-between gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+                  <span data-design-text-token="label-md">Knowledge Base</span>
+                </span>
+              </a>
+            </li>
+            <li>
+              <a href="#evaluations" class="flex items-center justify-between gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                  <span data-design-text-token="label-md">Evaluations</span>
+                </span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar Section: Settings, User Profile & Organisation -->
+      <div class="hidden lg:flex flex-col border-t border-border-subtle p-md gap-sm">
+        <a href="#settings" class="flex items-center gap-sm px-md py-sm rounded text-on-surface-secondary hover:bg-surface-elevated hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-md">Settings</span>
+        </a>
+        <div class="flex items-center gap-sm px-sm py-sm rounded bg-surface-elevated border border-border-subtle">
+          <div class="w-7 h-7 rounded-sm bg-surface-overlay border border-border-strong flex items-center justify-center shrink-0">
+            <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">EV</span>
+          </div>
+          <div class="min-w-0 flex flex-col">
+            <span class="font-label text-label-md text-on-surface truncate" data-design-text-token="label-md">Elena Vance</span>
+            <span class="font-body text-body-sm text-on-surface-muted truncate" data-design-text-token="body-sm">Apex Precision Mfg.</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE + RIGHT AI COPILOT -->
+    <div class="flex-1 min-w-0 flex flex-col xl:flex-row">
+
+      <!-- MAIN OPERATIONS WORKSPACE -->
+      <div class="flex-1 min-w-0 flex flex-col">
+
+        <!-- TOP HEADER -->
+        <header class="h-14 px-lg border-b border-border-subtle bg-surface flex items-center justify-between gap-md">
+          <div class="flex items-center gap-md min-w-0">
+            <div class="flex flex-col min-w-0">
+              <nav aria-label="Breadcrumb" class="flex items-center gap-xs text-on-surface-muted min-w-0">
+                <span class="font-label text-label-sm truncate" data-design-text-token="label-sm">Apex Precision</span>
+                <span class="material-symbols-outlined text-[12px] shrink-0" aria-hidden="true">chevron_right</span>
+                <span class="font-label text-label-sm truncate" data-design-text-token="label-sm">Plant-01</span>
+                <span class="material-symbols-outlined text-[12px] shrink-0" aria-hidden="true">chevron_right</span>
+                <span class="font-label text-label-sm text-on-surface-secondary truncate" data-design-text-token="label-sm">Overview</span>
+              </nav>
+              <h1 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Operations Overview</h1>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-sm shrink-0">
+            <!-- Plant Selector -->
+            <div class="relative">
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="document.getElementById(&#39;plant-menu&#39;).classList.toggle(&#39;hidden&#39;)" class="inline-flex items-center justify-center gap-xs px-md py-1 rounded bg-surface-elevated border border-border-subtle text-on-surface font-label text-label-md hover:bg-surface-overlay hover:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">factory</span>
+                <span id="selected-plant-label" data-design-text-token="label-md">Plant-01 · Austin, TX</span>
+                <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="plant-menu" class="hidden absolute right-0 mt-xs w-52 bg-surface-elevated border border-border-strong rounded shadow-lg z-20 p-xs">
+                <button type="button" onclick="selectPlant(&#39;Plant-01 · Austin, TX&#39;)" class="w-full text-left px-sm py-xs rounded hover:bg-surface-overlay font-label text-label-md text-on-surface flex items-center justify-between">
+                  <span data-design-text-token="label-md">Plant-01 · Austin, TX</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                </button>
+                <button type="button" onclick="selectPlant(&#39;Plant-02 · Monterrey&#39;)" class="w-full text-left px-sm py-xs rounded hover:bg-surface-overlay font-label text-label-md text-on-surface-secondary flex items-center justify-between">
+                  <span data-design-text-token="label-md">Plant-02 · Monterrey</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                </button>
+                <button type="button" onclick="selectPlant(&#39;Plant-03 · Stuttgart&#39;)" class="w-full text-left px-sm py-xs rounded hover:bg-surface-overlay font-label text-label-md text-on-surface-secondary flex items-center justify-between">
+                  <span data-design-text-token="label-md">Plant-03 · Stuttgart</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live System Status Indicator -->
+            <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="hidden sm:inline-flex items-center gap-xs px-sm py-1 rounded bg-primary-container text-on-primary-container border border-primary/25 font-label text-label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm">Telemetry Live</span>
+            </span>
+
+            <!-- Notification Icon -->
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-8 h-8 rounded bg-surface-elevated border border-border-subtle text-on-surface-secondary hover:text-on-surface hover:bg-surface-overlay hover:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+              <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-critical" aria-hidden="true"></span>
+            </button>
+
+            <!-- User Avatar -->
+            <div class="w-8 h-8 rounded bg-surface-elevated border border-border-strong flex items-center justify-center shrink-0" title="Elena Vance">
+              <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">EV</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- MAIN DASHBOARD BODY -->
+        <main class="flex-1 p-lg flex flex-col gap-lg">
+
+          <!-- KPI CARDS ROW -->
+          <section aria-label="Key Operational Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-md items-stretch">
+            <!-- KPI 1: Open Incidents -->
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-surface border border-border-subtle rounded-md p-md flex flex-col justify-between gap-sm">
+              <header class="flex items-center justify-between gap-xs">
+                <span class="font-label text-label-sm text-on-surface-secondary truncate" data-design-text-token="label-sm">Open Incidents</span>
+                <span class="material-symbols-outlined text-[16px] text-warning shrink-0" aria-hidden="true">report_problem</span>
+              </header>
+              <div class="flex items-center justify-between gap-xs">
+                <span class="font-kpi text-headline-md 2xl:text-headline-lg text-on-surface tabular-nums whitespace-nowrap" data-design-text-token="headline-lg">12</span>
+                <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-on-warning-container bg-warning-container px-xs py-0 rounded-sm tabular-nums shrink-0" data-design-text-token="mono-sm">
+                  <span class="material-symbols-outlined text-[12px]" aria-hidden="true">trending_up</span>
+                  +2 vs 24h
+                </span>
+              </div>
+            </article>
+
+            <!-- KPI 2: Mean Time to Repair (MTTR) -->
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-surface border border-border-subtle rounded-md p-md flex flex-col justify-between gap-sm">
+              <header class="flex items-center justify-between gap-xs">
+                <span class="font-label text-label-sm text-on-surface-secondary truncate" data-design-text-token="label-sm">Mean Time to Repair</span>
+                <span class="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">build</span>
+              </header>
+              <div class="flex items-center justify-between gap-xs">
+                <span class="font-kpi text-headline-md 2xl:text-headline-lg text-on-surface tabular-nums whitespace-nowrap" data-design-text-token="headline-lg">42 min</span>
+                <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-on-primary-container bg-primary-container px-xs py-0 rounded-sm tabular-nums shrink-0" data-design-text-token="mono-sm">
+                  <span class="material-symbols-outlined text-[12px]" aria-hidden="true">trending_down</span>
+                  -6m vs 7d
+                </span>
+              </div>
+            </article>
+
+            <!-- KPI 3: Machine Availability -->
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-surface border border-border-subtle rounded-md p-md flex flex-col justify-between gap-sm">
+              <header class="flex items-center justify-between gap-xs">
+                <span class="font-label text-label-sm text-on-surface-secondary truncate" data-design-text-token="label-sm">Machine Availability</span>
+                <span class="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">precision_manufacturing</span>
+              </header>
+              <div class="flex items-center justify-between gap-xs">
+                <span class="font-kpi text-headline-md 2xl:text-headline-lg text-on-surface tabular-nums whitespace-nowrap" data-design-text-token="headline-lg">96.8%</span>
+                <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-on-primary-container bg-primary-container px-xs py-0 rounded-sm tabular-nums shrink-0" data-design-text-token="mono-sm">
+                  <span class="material-symbols-outlined text-[12px]" aria-hidden="true">trending_up</span>
+                  +0.4% vs 24h
+                </span>
+              </div>
+            </article>
+
+            <!-- KPI 4: Critical Machines -->
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-surface border border-border-subtle rounded-md p-md flex flex-col justify-between gap-sm">
+              <header class="flex items-center justify-between gap-xs">
+                <span class="font-label text-label-sm text-on-surface-secondary truncate" data-design-text-token="label-sm">Critical Machines</span>
+                <span class="material-symbols-outlined text-[16px] text-critical shrink-0" aria-hidden="true">error</span>
+              </header>
+              <div class="flex items-center justify-between gap-xs">
+                <span class="font-kpi text-headline-md 2xl:text-headline-lg text-on-surface tabular-nums whitespace-nowrap" data-design-text-token="headline-lg">3</span>
+                <span class="inline-flex items-center gap-xs font-mono text-mono-sm text-on-critical-container bg-critical-container px-xs py-0 rounded-sm tabular-nums shrink-0" data-design-text-token="mono-sm">
+                  <span class="material-symbols-outlined text-[12px]" aria-hidden="true">trending_up</span>
+                  +1 since 08:00
+                </span>
+              </div>
+            </article>
+          </section>
+
+          <!-- MAIN ANALYTICS AREA: 2-COLUMN LAYOUT -->
+          <section aria-label="Analytics and Live Events" class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-stretch">
+
+            <!-- LEFT SECTION: CHARTS (7 cols) -->
+            <div class="lg:col-span-7 flex flex-col gap-lg">
+
+              <!-- Machine Performance Chart (24h Uptime) -->
+              <article class="bg-surface border border-border-subtle rounded-md p-lg flex flex-col gap-md">
+                <header class="flex flex-wrap items-center justify-between gap-sm">
+                  <div class="flex flex-col gap-xs">
+                    <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Machine Performance</h2>
+                    <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Fleet uptime across 48 active CNC &amp; press units (Last 24h)</span>
+                  </div>
+                  <div class="flex items-center gap-md">
+                    <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-secondary" data-design-text-token="label-sm">
+                      <span class="w-3 h-0.5 bg-primary inline-block" aria-hidden="true"></span>
+                      Uptime %
+                    </span>
+                    <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">
+                      <span class="w-3 h-0.5 border-t border-dashed border-on-surface-muted inline-block" aria-hidden="true"></span>
+                      SLA 95.0%
+                    </span>
+                  </div>
+                </header>
+
+                <!-- Crisp SVG 24h Uptime Chart -->
+                <div class="w-full pt-xs">
+                  <svg viewBox="0 0 560 190" class="w-full h-auto overflow-visible" role="img" aria-label="Machine uptime chart over the last 24 hours ranging between 94.2% and 98.4%">
+                    <line x1="36" y1="16" x2="548" y2="16" stroke="#262B36" stroke-width="1"></line>
+                    <text x="0" y="20" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10">100%</text>
+
+                    <line x1="36" y1="60" x2="548" y2="60" stroke="#262B36" stroke-width="1"></line>
+                    <text x="0" y="64" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10">97.5%</text>
+
+                    <line x1="36" y1="104" x2="548" y2="104" stroke="#353C4B" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <text x="0" y="108" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">95.0%</text>
+
+                    <line x1="36" y1="148" x2="548" y2="148" stroke="#262B36" stroke-width="1"></line>
+                    <text x="0" y="152" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10">92.5%</text>
+
+                    <polygon points="36,48 78,44 121,52 164,40 206,36 249,46 292,62 334,54 377,42 420,86 462,74 505,64 548,72 548,148 36,148" fill="#A3E635" fill-opacity="0.08"></polygon>
+
+                    <polyline fill="none" stroke="#A3E635" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="36,48 78,44 121,52 164,40 206,36 249,46 292,62 334,54 377,42 420,86 462,74 505,64 548,72"></polyline>
+
+                    <circle cx="420" cy="86" r="4" fill="#171A21" stroke="#F59E0B" stroke-width="2"></circle>
+                    <circle cx="548" cy="72" r="3.5" fill="#A3E635"></circle>
+
+                    <text x="36" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10">00:00</text>
+                    <text x="121" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="middle">04:00</text>
+                    <text x="206" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="middle">08:00</text>
+                    <text x="292" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="middle">12:00</text>
+                    <text x="377" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="middle">16:00</text>
+                    <text x="462" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="middle">20:00</text>
+                    <text x="548" y="172" fill="#8492A8" font-family="Spline Sans Mono, monospace" font-size="10" text-anchor="end">Now</text>
+                  </svg>
+                </div>
+
+                <!-- Summary Telemetry Strip -->
+                <div class="grid grid-cols-3 gap-sm pt-sm border-t border-border-subtle">
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">24h Peak</span>
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">98.4%</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">24h Low (18:00)</span>
+                    <span class="font-mono text-mono-md text-on-warning-container tabular-nums" data-design-text-token="mono-md">95.8%</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Active Units</span>
+                    <span class="font-mono text-mono-md text-primary tabular-nums" data-design-text-token="mono-md">45 / 48</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Incident Distribution by Severity -->
+              <article class="bg-surface border border-border-subtle rounded-md p-lg flex flex-col gap-md">
+                <header class="flex items-center justify-between gap-sm">
+                  <div class="flex flex-col gap-xs">
+                    <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Incident Distribution</h2>
+                    <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">12 active incidents categorised by severity</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">Total: 12</span>
+                </header>
+
+                <!-- Segmented Distribution Bar -->
+                <div class="w-full h-3 rounded-sm bg-surface-elevated overflow-hidden flex gap-xs" role="img" aria-label="Incident severity distribution: 3 Critical, 5 Warning, 3 Medium, 1 Low">
+                  <div class="bg-critical h-full" style="width: 25%;" title="Critical: 3 (25%)"></div>
+                  <div class="bg-warning h-full" style="width: 41.7%;" title="Warning: 5 (41.7%)"></div>
+                  <div class="bg-info h-full" style="width: 25%;" title="Medium: 3 (25%)"></div>
+                  <div class="bg-on-surface-muted h-full" style="width: 8.3%;" title="Low: 1 (8.3%)"></div>
+                </div>
+
+                <!-- Severity Breakdown Rows -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-sm pt-xs">
+                  <div class="bg-surface-elevated border border-border-subtle rounded p-sm flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center justify-between gap-xs min-w-0">
+                      <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-secondary truncate min-w-0" data-design-text-token="label-sm">
+                        <span class="w-2 h-2 rounded-sm bg-critical shrink-0" aria-hidden="true"></span>
+                        Critical
+                      </span>
+                      <span class="font-mono text-mono-sm text-on-critical-container tabular-nums shrink-0" data-design-text-token="mono-sm">25%</span>
+                    </div>
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">3</span>
+                  </div>
+
+                  <div class="bg-surface-elevated border border-border-subtle rounded p-sm flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center justify-between gap-xs min-w-0">
+                      <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-secondary truncate min-w-0" data-design-text-token="label-sm">
+                        <span class="w-2 h-2 rounded-sm bg-warning shrink-0" aria-hidden="true"></span>
+                        Warning
+                      </span>
+                      <span class="font-mono text-mono-sm text-on-warning-container tabular-nums shrink-0" data-design-text-token="mono-sm">42%</span>
+                    </div>
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">5</span>
+                  </div>
+
+                  <div class="bg-surface-elevated border border-border-subtle rounded p-sm flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center justify-between gap-xs min-w-0">
+                      <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-secondary truncate min-w-0" data-design-text-token="label-sm">
+                        <span class="w-2 h-2 rounded-sm bg-info shrink-0" aria-hidden="true"></span>
+                        Medium
+                      </span>
+                      <span class="font-mono text-mono-sm text-on-info-container tabular-nums shrink-0" data-design-text-token="mono-sm">25%</span>
+                    </div>
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">3</span>
+                  </div>
+
+                  <div class="bg-surface-elevated border border-border-subtle rounded p-sm flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center justify-between gap-xs min-w-0">
+                      <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface-secondary truncate min-w-0" data-design-text-token="label-sm">
+                        <span class="w-2 h-2 rounded-sm bg-on-surface-muted shrink-0" aria-hidden="true"></span>
+                        Low
+                      </span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums shrink-0" data-design-text-token="mono-sm">8%</span>
+                    </div>
+                    <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">1</span>
+                  </div>
+                </div>
+              </article>
+
+            </div>
+
+            <!-- RIGHT SECTION: LIVE MACHINE EVENTS FEED (5 cols) -->
+            <article class="lg:col-span-5 bg-surface border border-border-subtle rounded-md flex flex-col">
+              <header class="px-lg py-md border-b border-border-subtle flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <h2 class="font-title text-title-md text-on-surface whitespace-nowrap" data-design-text-token="title-md">Live Machine Events</h2>
+                  <span class="inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-primary-container border border-primary/25 font-mono text-mono-sm text-primary shrink-0" data-design-text-token="mono-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+                    LIVE
+                  </span>
+                </div>
+                <span class="hidden 2xl:inline font-mono text-mono-sm text-on-surface-muted tabular-nums shrink-0" data-design-text-token="mono-sm">Stream 1.2s</span>
+              </header>
+
+              <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="divide-y divide-border-subtle flex-1">
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:32:08</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">M-204</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Spindle bearing temp at 89.4°C; coolant flow dropped to 11.4 L/min.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-critical-container text-on-critical-container border border-critical/25 font-label text-label-sm" data-design-text-token="label-sm">Critical</span>
+                </li>
+
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:29:44</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">CNC-09</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Z-axis servo vibration harmonic exceeded 4.2 mm/s RMS baseline.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-warning-container text-on-warning-container border border-warning/25 font-label text-label-sm" data-design-text-token="label-sm">Warning</span>
+                </li>
+
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:24:15</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">PR-112</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Hydraulic pressure fault cleared; press cycle resumed on Line B.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-primary-container text-on-primary-container border border-primary/25 font-label text-label-sm" data-design-text-token="label-sm">Healthy</span>
+                </li>
+
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:18:02</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">ROB-04</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Weld cell controller latency spike (142 ms) detected on PLC-02.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-warning-container text-on-warning-container border border-warning/25 font-label text-label-sm" data-design-text-token="label-sm">Warning</span>
+                </li>
+
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:11:39</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">M-108</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Emergency stop interlock triggered during tool magazine index.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-critical-container text-on-critical-container border border-critical/25 font-label text-label-sm" data-design-text-token="label-sm">Critical</span>
+                </li>
+
+                <li class="px-lg py-md flex items-start justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change ease-state-change">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:04:51</span>
+                      <span class="font-mono text-mono-md text-on-surface bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-md">HV-03</span>
+                    </div>
+                    <p class="font-body text-body-sm text-on-surface-secondary text-pretty" data-design-text-token="body-sm">Chiller loop return temperature stabilized at 19.2°C nominal.</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-primary-container text-on-primary-container border border-primary/25 font-label text-label-sm" data-design-text-token="label-sm">Healthy</span>
+                </li>
+              </ul>
+            </article>
+
+          </section>
+
+        </main>
+      </div>
+
+      <!-- RIGHT AI COPILOT PANEL -->
+      <aside aria-label="ForgeOps Copilot" class="w-full xl:w-84 xl:min-h-[1024px] shrink-0 bg-surface border-t xl:border-t-0 xl:border-l border-border-subtle flex flex-col justify-between" style="width: 344px;" data-stitch-vh="xl:min-h-[1024px]===xl:min-h-screen">
+        <!-- Copilot Header -->
+        <div class="h-14 px-lg border-b border-border-subtle flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm">
+            <div class="w-6 h-6 rounded bg-primary-container border border-primary/30 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">auto_awesome</span>
+            </div>
+            <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">ForgeOps Copilot</span>
+          </div>
+          <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-elevated border border-border-subtle px-xs py-0 rounded-sm" data-design-text-token="mono-sm">Agent v2.4</span>
+        </div>
+
+        <!-- Copilot Conversation & Observable Agent Timeline -->
+        <div id="copilot-feed" class="flex-1 p-lg flex flex-col gap-md overflow-y-auto">
+
+          <!-- Welcoming Message -->
+          <div class="bg-surface-elevated border border-border-subtle rounded-md p-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-sm text-primary" data-design-text-token="label-sm">ForgeOps Copilot</span>
+              <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">14:32</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface text-pretty" data-design-text-token="body-md">
+              Good afternoon. I&#39;ve identified 3 machines requiring attention.
+            </p>
+            <div class="flex flex-wrap gap-xs pt-xs">
+              <span class="font-mono text-mono-sm text-on-critical-container bg-critical-container border border-critical/25 px-xs py-0 rounded-sm" data-design-text-token="mono-sm">M-204 · Thermal</span>
+              <span class="font-mono text-mono-sm text-on-critical-container bg-critical-container border border-critical/25 px-xs py-0 rounded-sm" data-design-text-token="mono-sm">M-108 · Interlock</span>
+              <span class="font-mono text-mono-sm text-on-warning-container bg-warning-container border border-warning/25 px-xs py-0 rounded-sm" data-design-text-token="mono-sm">CNC-09 · Vibration</span>
+            </div>
+          </div>
+
+          <!-- Suggested Questions -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Suggested queries</span>
+            <div class="flex flex-col gap-xs">
+              <button type="button" onclick="runCopilotQuery(&#39;Why is machine M-204 overheating?&#39;)" class="text-left bg-surface-elevated border border-border-subtle rounded p-sm hover:border-border-strong hover:bg-surface-overlay transition-colors duration-state-change ease-state-change flex items-center justify-between gap-sm">
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Why is machine M-204 overheating?</span>
+                <span class="material-symbols-outlined text-[15px] text-on-surface-muted shrink-0" aria-hidden="true">north_east</span>
+              </button>
+              <button type="button" onclick="runCopilotQuery(&#39;Summarise today\&#39;s incidents.&#39;)" class="text-left bg-surface-elevated border border-border-subtle rounded p-sm hover:border-border-strong hover:bg-surface-overlay transition-colors duration-state-change ease-state-change flex items-center justify-between gap-sm">
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Summarise today&#39;s incidents.</span>
+                <span class="material-symbols-outlined text-[15px] text-on-surface-muted shrink-0" aria-hidden="true">north_east</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active User Query -->
+          <div id="copilot-user-msg" class="self-end bg-surface-overlay border border-border-strong rounded-md px-md py-sm">
+            <p id="copilot-user-text" class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Why is machine M-204 overheating?</p>
+          </div>
+
+          <!-- Observable Agent Activity Timeline (Tool Execution Statuses) -->
+          <div class="bg-background border border-border-subtle rounded-md p-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface-secondary" data-design-text-token="label-sm">Agent Activity</span>
+              <span id="agent-status-pill" class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">4 / 4 steps</span>
+            </div>
+            <ol class="flex flex-col gap-sm border-l border-border-strong ml-xs pl-md">
+              <li class="relative flex items-center justify-between gap-sm">
+                <span class="absolute -left-5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-background" aria-hidden="true"></span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Searching maintenance manuals</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">0.4s</span>
+              </li>
+              <li class="relative flex items-center justify-between gap-sm">
+                <span class="absolute -left-5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-background" aria-hidden="true"></span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Querying incident database</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">0.3s</span>
+              </li>
+              <li class="relative flex items-center justify-between gap-sm">
+                <span class="absolute -left-5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-background" aria-hidden="true"></span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Analysing machine metrics</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">0.6s</span>
+              </li>
+              <li class="relative flex items-center justify-between gap-sm">
+                <span class="absolute -left-5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-background" aria-hidden="true"></span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Verifying retrieved sources</span>
+                <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">Verified</span>
+              </li>
+            </ol>
+          </div>
+
+          <!-- Agent Answer with Source Citations & References -->
+          <div id="copilot-answer" class="bg-surface-elevated border border-border-subtle rounded-md p-md flex flex-col gap-sm">
+            <p id="copilot-answer-body" class="font-body text-body-sm text-on-surface text-pretty leading-relaxed" data-design-text-token="body-sm">
+              <strong class="font-semibold text-on-surface">M-204</strong> spindle bearing temperature rose from 71.2°C to <strong class="font-semibold text-on-critical-container">89.4°C</strong> following a coolant flow drop in secondary loop B2 (18.2 → 11.4 L/min at 14:19) <span class="font-mono text-mono-sm text-primary">[1]</span>. Pressure delta across filter F-09 indicates partial clogging, matching two prior incidents in Q3 <span class="font-mono text-mono-sm text-primary">[2]</span>. Recommended action: throttle spindle to 60% load and flush F-09 bypass valve <span class="font-mono text-mono-sm text-primary">[3]</span>.
+            </p>
+
+            <!-- Citations / References -->
+            <div class="pt-sm border-t border-border-subtle flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Sources &amp; References</span>
+              <div class="flex flex-wrap gap-xs">
+                <a href="#src-1" class="inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-background border border-border-subtle hover:border-border-strong font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">
+                  <span class="text-primary">[1]</span> SCADA-M204-24h
+                </a>
+                <a href="#src-2" class="inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-background border border-border-subtle hover:border-border-strong font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">
+                  <span class="text-primary">[2]</span> INC-2026-0841
+                </a>
+                <a href="#src-3" class="inline-flex items-center gap-xs px-xs py-0 rounded-sm bg-background border border-border-subtle hover:border-border-strong font-mono text-mono-sm text-on-surface-secondary" data-design-text-token="mono-sm">
+                  <span class="text-primary">[3]</span> OEM-M204-Manual §4.2
+                </a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Copilot Chat Input -->
+        <form onsubmit="handleCopilotSubmit(event)" class="p-md border-t border-border-subtle bg-surface flex flex-col gap-xs">
+          <div class="flex items-center gap-xs bg-surface-elevated border border-border-subtle focus-within:border-primary rounded p-xs transition-colors duration-state-change ease-state-change">
+            <button type="button" aria-label="Attach telemetry log or manual" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-secondary hover:text-on-surface hover:bg-surface-overlay transition-colors duration-state-change ease-state-change shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">attach_file</span>
+            </button>
+            <input id="copilot-input" type="text" placeholder="Ask ForgeOps Copilot..." class="flex-1 min-w-0 bg-transparent border-0 text-on-surface placeholder:text-on-surface-muted font-body text-body-sm focus:ring-0 focus:outline-none px-xs">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" aria-label="Send message" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-primary text-on-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_upward</span>
+            </button>
+          </div>
+          <span class="font-label text-label-sm text-on-surface-muted px-xs" data-design-text-token="label-sm">Grounded in Plant-01 SCADA &amp; OEM manuals</span>
+        </form>
+      </aside>
+
+    </div>
+  </div>
+
+  <script>
+    function selectPlant(name) {
+      var label = document.getElementById('selected-plant-label');
+      if (label) label.textContent = name;
+      var menu = document.getElementById('plant-menu');
+      if (menu) menu.classList.add('hidden');
+    }
+
+    function runCopilotQuery(query) {
+      var userText = document.getElementById('copilot-user-text');
+      var answerBody = document.getElementById('copilot-answer-body');
+      if (!userText || !answerBody) return;
+      userText.textContent = query;
+      if (query.indexOf('Summarise') !== -1) {
+        answerBody.innerHTML = '<strong class="font-semibold text-on-surface">12 open incidents</strong> across Plant-01: 3 Critical (<span class="font-mono text-mono-sm">M-204</span> thermal drift, <span class="font-mono text-mono-sm">M-108</span> E-stop interlock, <span class="font-mono text-mono-sm">PR-088</span> valve stall), 5 Warning, and 4 Medium/Low <span class="font-mono text-mono-sm text-primary">[1]</span>. Average MTTR improved by 6 min to 42 min over the past 7 days <span class="font-mono text-mono-sm text-primary">[2]</span>.';
+      } else {
+        answerBody.innerHTML = '<strong class="font-semibold text-on-surface">M-204</strong> spindle bearing temperature rose from 71.2°C to <strong class="font-semibold text-on-critical-container">89.4°C</strong> following a coolant flow drop in secondary loop B2 (18.2 → 11.4 L/min at 14:19) <span class="font-mono text-mono-sm text-primary">[1]</span>. Pressure delta across filter F-09 indicates partial clogging, matching two prior incidents in Q3 <span class="font-mono text-mono-sm text-primary">[2]</span>. Recommended action: throttle spindle to 60% load and flush F-09 bypass valve <span class="font-mono text-mono-sm text-primary">[3]</span>.';
+      }
+    }
+
+    function handleCopilotSubmit(e) {
+      e.preventDefault();
+      var input = document.getElementById('copilot-input');
+      if (!input || !input.value.trim()) return;
+      runCopilotQuery(input.value.trim());
+      input.value = '';
+    }
+  </script>
+
+
+
+</body></html>
