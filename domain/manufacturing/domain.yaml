@@ -1,0 +1,103 @@
+id: manufacturing
+version: 1
+branding:
+  app_name: "LineSight Copilot"
+  tagline: "Ops copilot for plant engineers"
+  accent: "#B4E34E"
+  icon: "factory"
+vocabulary:
+  entity: "machine"
+  entity_plural: "machines"
+  event: "incident"
+  event_plural: "incidents"
+prompts:
+  persona: prompts/persona.md
+  planner_hints: prompts/planner_hints.md
+  refusal: prompts/refusal.md
+agent:
+  # TODO(stub): thresholds are placeholders, calibrate from golden cases in L1.
+  retrieval: { top_k: 6, min_similarity: 0.55, strong_similarity: 0.78 }
+  max_iterations: 3
+  max_tool_calls: 8
+suggested_questions:
+  - "Why does line 3 keep stopping and what should we do?"
+  - "Which machine had the most downtime in the last 7 days?"
+  - "What does the capper manual say about vibration alarms?"
+queries:
+  incidents_by_line:
+    agent: true
+    description: "Incidents on one production line in the last N days, newest first."
+    sql: |
+      select i.id, i.machine_id, m.type as machine_type, i.failure_code, i.severity, i.status,
+             i.started_at, i.resolved_at, i.downtime_min
+      from incidents i join machines m on m.id = i.machine_id
+      where m.line = %(line)s and i.started_at >= %(as_of)s - make_interval(days => %(days)s)
+      order by i.started_at desc limit %(limit)s
+    params:
+      line: { type: int, min: 1, max: 9, required: true, description: "production line number" }
+      days: { type: int, min: 1, max: 90, default: 30 }
+      limit: { type: int, min: 1, max: 200, default: 100 }
+    returns: [id, machine_id, machine_type, failure_code, severity, status, started_at, resolved_at, downtime_min]
+    id_column: id
+  incident_detail:
+    agent: false
+    sql: "select * from incidents where id = %(id)s"
+    params:
+      id: { type: str, required: true }
+  machine_detail:
+    agent: false
+    sql: "select * from machines where id = %(id)s"
+    params:
+      id: { type: str, required: true }
+  kpi_open_events:
+    agent: false
+    sql: "select count(*)::float8 as value from incidents where status = 'open' and started_at <= %(as_of)s"
+  kpi_mttr_30d:
+    agent: false
+    sql: >
+      select coalesce(avg(downtime_min), 0)::float8 as value from incidents
+      where status = 'resolved' and started_at >= %(as_of)s - interval '30 days' and started_at <= %(as_of)s
+  kpi_top_failing:
+    agent: false
+    sql: >
+      select count(*)::float8 as value, machine_id as label from incidents
+      where started_at >= %(as_of)s - interval '7 days' and started_at <= %(as_of)s
+      group by machine_id order by value desc, machine_id limit 1
+  downtime_by_machine:
+    agent: false
+    sql: >
+      select machine_id, coalesce(sum(downtime_min), 0)::float8 as downtime_min from incidents
+      where started_at >= %(as_of)s - make_interval(days => %(days)s) and started_at <= %(as_of)s
+      group by machine_id order by downtime_min desc limit 10
+    params:
+      days: { type: int, min: 1, max: 90, default: 7 }
+    returns: [machine_id, downtime_min]
+  signal_series:
+    agent: false
+    sql: >
+      select ts, value from telemetry
+      where machine_id = %(entity_id)s and signal = %(signal)s
+        and ts >= %(as_of)s - make_interval(hours => %(hours)s) and ts <= %(as_of)s
+      order by ts
+    params:
+      entity_id: { type: str, required: true }
+      signal: { type: str, required: true }
+      hours: { type: int, min: 1, max: 168, default: 24 }
+    returns: [ts, value]
+kpis:
+  - { key: open_events, label: "Open incidents", query: kpi_open_events, format: int, better: lower }
+  - { key: mttr, label: "MTTR (30d)", query: kpi_mttr_30d, format: "0.0", unit: "min", better: lower }
+  - { key: top_failing, label: "Top failing machine", query: kpi_top_failing, format: int, display: label, better: lower }
+charts:
+  - { key: downtime_by_entity, title: "Downtime by machine (7d)", type: bar, query: downtime_by_machine, params: { days: 7 }, x: machine_id, y: [downtime_min] }
+  - { key: signal_trend, title: "Capper vibration (24h)", type: line, query: signal_series, params: { entity_id: "CAP-301", signal: vibration_mm_s, hours: 24 }, x: ts, y: [value] }
+entities:
+  - { name: incident, id_pattern: "^INC-\\d{4}$", detail_query: incident_detail, label_template: "{id} · {failure_code}" }
+  - { name: machine, id_pattern: "^[A-Z]{3}-\\d{3}$", detail_query: machine_detail, label_template: "{id} · {name}" }
+realtime:
+  subscribe: [kpi_snapshots, incidents, machines, documents, eval_results]
+  feed: { table: incidents, title_template: "New incident {id} on {machine_id}", severity_column: severity }
+  invalidate: { incidents: [kpis, charts], machines: [charts], kpi_snapshots: [charts] }
+seed: { random_seed: 42 }
+simulator: { interval_s: 5, scenarios: [line3_drift] }
+forbidden_in_core: ["machine", "incident", "line 3", "capper", "filler", "conveyor", "MTTR"]

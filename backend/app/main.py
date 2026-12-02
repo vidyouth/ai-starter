@@ -4,16 +4,18 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health
+from app.api import domain, health
 from app.api.errors import register_error_handlers
 from app.config import get_settings
 from app.db.pool import create_pool
+from app.domain.loader import load_domain
 from app.logging_config import setup_logging
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = app.dependency_overrides.get(get_settings, get_settings)()
+    app.state.domain = load_domain(settings.domain)  # fail fast on an invalid pack
     pool = create_pool(settings.database_url)
     app.state.pool = pool
     if pool is not None:
@@ -37,6 +39,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(domain.router)
     return app
 
 
