@@ -10,6 +10,9 @@
 | 23:26 | T08 | pass (ruff clean, 4 pytest passed, live /health OK on :8124) | 5707e58 | Ports 8000 held by 2 stale processes (PIDs 22404, 28808) the agent could not kill; env_ignore_empty=True added in config.py. /health db is ok=false/error=unknown until T09 |
 | 23:42 | T17 | pass (17 vitest, lint, tsc clean) | 9b1b7f0 | types.ts verbatim from API.md; vite.config switched to vitest/config |
 | 23:45 | T09 | pass (ruff clean, 6 passed 2 skipped, live /health db ok 338ms on :8131 by agent) | see git log | Plain `uvicorn` on Windows uses Proactor loop and psycopg async fails there (/health degraded); `fastapi dev` is fine. Stale servers on 8000/8124 still need killing |
+| 23:52 | T11 | pass (18 ai tests, ruff; agent live smoke gemini cheap tier first token 1.03 s) | 7569ba8 | Main-tier latency unmeasured. Gemini response_schema may reject discriminated unions in Plan (T42 to test early) |
+| 23:58 | T10 | pass (12 tests, check-domain exit 0, live /api/domain) | 8ee8a44 | Agent's dev server on :8140 still running, its kill was denied by the classifier: stop it yourself. Query allow-list is placeholder, completed in T34 |
+| 00:03 | T12 | pass (26 ai tests, ruff); live smoke SKIPPED | see git log | ANTHROPIC_API_KEY not set and LLM_MODEL defaults to gemini; anthropic SDK 2.16 has no temperature param (not sent) |
 
 ## Morning summary
 
