@@ -1,0 +1,59 @@
+"""agent_runs access (DATA.md section 2.1): the trace store behind /api/runs."""
+
+from typing import Any
+
+from psycopg.types.json import Jsonb
+
+from app.db.repos.base import BaseRepo
+
+
+class AgentRunsRepo(BaseRepo):
+    async def create(
+        self,
+        *,
+        run_id: str,
+        source: str,
+        question: str,
+        mode: str,
+        options: dict[str, Any],
+        provider: str,
+        model: str,
+        model_cheap: str,
+    ) -> None:
+        await self.execute(
+            "insert into agent_runs (id, source, question, mode, options, provider, model,"
+            " model_cheap, status) values (%s, %s, %s, %s, %s, %s, %s, %s, 'running')",
+            (run_id, source, question, mode, Jsonb(options), provider, model, model_cheap),
+        )
+
+    async def finish(
+        self,
+        run_id: str,
+        *,
+        status: str,
+        answer: str | None,
+        final: dict[str, Any] | None,
+        events: list[dict[str, Any]],
+        latency_ms: int,
+        first_token_ms: int | None,
+        usage: dict[str, Any] | None,
+        demo_replay: bool,
+        error: str | None,
+    ) -> None:
+        await self.execute(
+            "update agent_runs set status = %s, answer = %s, final = %s, events = %s,"
+            " latency_ms = %s, first_token_ms = %s, usage = %s, demo_replay = %s, error = %s"
+            " where id = %s",
+            (
+                status,
+                answer,
+                Jsonb(final) if final is not None else None,
+                Jsonb(events),
+                latency_ms,
+                first_token_ms,
+                Jsonb(usage) if usage is not None else None,
+                demo_replay,
+                error,
+                run_id,
+            ),
+        )

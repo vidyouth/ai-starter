@@ -15,6 +15,7 @@
 | 00:03 | T12 | pass (26 ai tests, ruff); live smoke SKIPPED | see git log | ANTHROPIC_API_KEY not set and LLM_MODEL defaults to gemini; anthropic SDK 2.16 has no temperature param (not sent) |
 | 00:10 | T13 | pass (56 passed 3 skipped, ruff) | see git log | db-marked cache test skipped (no DATABASE_URL_TEST): not yet run against real Postgres. config.py llm_cache Literal changed read_only -> read (matches spec). wrap_with_cache not wired until T14 |
 | 00:25 | T16 | pass (tsc app config, lint, 17 vitest; Playwright scroll-independence + accent change verified by agent, screenshots in docs/screens/) | see git log | Vite dev server PID 20752 left on :5173 (kill denied): stop it. Unused pages/TokenSmoke.tsx left (deletion needs OK). Copilot input unwired (TODO(stub) until T18) |
+| 00:40 | T14 | pass (71 passed 3 skipped, ruff; agent live /api/chat streamed token+final, agent_runs rows created then deleted) | see git log | Live Gemini was slow (503s, first token ~10 s). Contract ambiguities resolved conservatively, API.md NOT changed: (a) mode=rag/agent returns 422 while max_mode=direct, (b) direct-mode final has iterations=0, citations/data_refs/stats empty, confidence/critic null. Please confirm or amend API.md. DB/agent_runs write failure does not fail the stream (logged) |
 
 ## Morning summary
 

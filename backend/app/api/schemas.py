@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 LlmProvider = Literal["gemini", "anthropic", "openai"]
 ChatMode = Literal["direct", "rag", "agent"]
@@ -98,3 +98,22 @@ class DomainPublic(BaseModel):
     entities: list[EntitySpec]
     realtime: RealtimeSpec
     agent: DomainAgent
+
+
+# ---------- chat (API.md section 2) ----------
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class ChatOptions(BaseModel):
+    critic: bool = True
+    fault_injection: bool = False
+    deterministic: bool = False
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
+    mode: ChatMode | None = None  # None = server max_mode
+    options: ChatOptions = Field(default_factory=ChatOptions)
