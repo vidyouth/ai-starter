@@ -1,7 +1,9 @@
 """FakeLLM test double: scripted streams and JSON, no network."""
 
+import hashlib
+import math
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -72,3 +74,32 @@ class FakeLLM:
         if isinstance(item, BaseModel):
             return schema.model_validate(item.model_dump())
         return schema.model_validate(item)
+
+
+class FakeEmbedder:
+    """Deterministic, network-free Embedder: unit vectors seeded from sha256(text).
+    Same text gives the same vector for either task, so fake retrieval is predictable."""
+
+    def __init__(self, dim: int = 1536, model: str = "fake-embedding") -> None:
+        self.model = model
+        self.dim = dim
+        self.calls: list[tuple[int, str]] = []
+
+    @staticmethod
+    def _vector(text: str, dim: int) -> list[float]:
+        seed = hashlib.sha256(text.encode("utf-8")).digest()
+        vec: list[float] = []
+        counter = 0
+        while len(vec) < dim:
+            block = hashlib.sha256(seed + counter.to_bytes(4, "big")).digest()
+            vec.extend((b - 127.5) / 127.5 for b in block)
+            counter += 1
+        vec = vec[:dim]
+        norm = math.sqrt(sum(x * x for x in vec))
+        return [x / norm for x in vec]
+
+    async def embed(
+        self, texts: list[str], *, task: Literal["document", "query"]
+    ) -> list[list[float]]:
+        self.calls.append((len(texts), task))
+        return [self._vector(t, self.dim) for t in texts]

@@ -17,6 +17,7 @@
 | 00:25 | T16 | pass (tsc app config, lint, 17 vitest; Playwright scroll-independence + accent change verified by agent, screenshots in docs/screens/) | see git log | Vite dev server PID 20752 left on :5173 (kill denied): stop it. Unused pages/TokenSmoke.tsx left (deletion needs OK). Copilot input unwired (TODO(stub) until T18) |
 | 00:40 | T14 | pass (71 passed 3 skipped, ruff; agent live /api/chat streamed token+final, agent_runs rows created then deleted) | see git log | Live Gemini was slow (503s, first token ~10 s). Contract ambiguities resolved conservatively, API.md NOT changed: (a) mode=rag/agent returns 422 while max_mode=direct, (b) direct-mode final has iterations=0, citations/data_refs/stats empty, confidence/critic null. Please confirm or amend API.md. DB/agent_runs write failure does not fail the stream (logged) |
 | 00:50 | T49 | pass (34 vitest total, 17 new; lint, tsc clean) | see git log | Minor API.md §4 gap: no node_end(refuse)/gate verdict; reducer infers gate transition from node_start(draft/refuse). API.md not changed |
+| 01:00 | T20 | pass (80 passed 3 skipped, ruff; agent live smoke embed dim=1536 norm=1.0) | see git log | Embedding retries only 2 (0.5/1 s): raise if bulk ingest hits free-tier 429. Embeddings Gemini-only regardless of LLM_PROVIDER. Mid-run the gate briefly failed on the agent's half-finished gemini.py edit (transient, resolved) |
 
 ## Morning summary
 

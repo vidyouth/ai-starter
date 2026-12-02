@@ -22,3 +22,10 @@ def build_llm(settings: Settings | None = None, **kw) -> BaseLLM:
     raise LLMConfigError(
         f"Unsupported LLM_PROVIDER={s.llm_provider!r}; expected 'gemini' or 'anthropic'"
     )
+
+
+def build_embedder(settings: Settings | None = None, **kw):
+    """Embedder from settings. Embeddings are Gemini-only regardless of LLM_PROVIDER."""
+    from app.ai.embeddings import GeminiEmbedder
+
+    return GeminiEmbedder.from_settings(settings or get_settings(), **kw)

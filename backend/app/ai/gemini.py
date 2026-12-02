@@ -35,6 +35,22 @@ def _read_usage(usage: Usage, meta: types.GenerateContentResponseUsageMetadata |
     usage.output_tokens = (meta.candidates_token_count or 0) + (meta.thoughts_token_count or 0)
 
 
+def classify_gemini_error(exc: Exception) -> LLMError:
+    """Map google-genai / httpx exceptions to LLMError (shared by LLM and embedder)."""
+    if isinstance(exc, errors.APIError):
+        code = exc.code or 0
+        if code == 429:
+            return LLMError("rate_limited", str(exc)[:200], retryable=True)
+        if code in (408, 504):
+            return LLMError("timeout", str(exc)[:200])
+        return LLMError("provider_error", f"{code}: {str(exc)[:200]}", retryable=code >= 500)
+    if isinstance(exc, httpx.TimeoutException):
+        return LLMError("timeout", "provider timed out")
+    if isinstance(exc, httpx.TransportError):
+        return LLMError("provider_error", f"network: {type(exc).__name__}", retryable=True)
+    return LLMError("provider_error", f"{type(exc).__name__}: {str(exc)[:200]}")
+
+
 class GeminiLLM(BaseLLM):
     provider = "gemini"
 
@@ -94,15 +110,4 @@ class GeminiLLM(BaseLLM):
         return resp.text or ""
 
     def _classify(self, exc: Exception) -> LLMError:
-        if isinstance(exc, errors.APIError):
-            code = exc.code or 0
-            if code == 429:
-                return LLMError("rate_limited", str(exc)[:200], retryable=True)
-            if code in (408, 504):
-                return LLMError("timeout", str(exc)[:200])
-            return LLMError("provider_error", f"{code}: {str(exc)[:200]}", retryable=code >= 500)
-        if isinstance(exc, httpx.TimeoutException):
-            return LLMError("timeout", "provider timed out")
-        if isinstance(exc, httpx.TransportError):
-            return LLMError("provider_error", f"network: {type(exc).__name__}", retryable=True)
-        return LLMError("provider_error", f"{type(exc).__name__}: {str(exc)[:200]}")
+        return classify_gemini_error(exc)
