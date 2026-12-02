@@ -10,7 +10,7 @@ Reusable, production-grade AI hackathon starter (RAG + LangGraph agent + live da
 ## Commands
 - Backend tests: `cd backend && uv run pytest -q` · lint: `uv run ruff check --fix .`
 - Frontend checks: `cd frontend && npm run lint && npx tsc --noEmit`
-- Seed demo data: `<fill in>`
+- Seed demo data: `cd backend && uv run python -m app.cli seed --reset`
 
 ## Source of truth
 - docs/PROBLEM.md (what & why) → docs/ARCHITECTURE.md, docs/API.md, docs/DATA.md (how) → TODO.md (tasks, status)
