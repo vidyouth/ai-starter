@@ -9,7 +9,12 @@ from app.db.repos.base import BaseRepo
 
 _DOC_COLS = (
     "id, title, slug, filename, mime_type, size_bytes, sha256, status, error, page_count, "
-    "chunk_count, source, embedding_model"
+    "chunk_count, source, embedding_model, created_at, updated_at"
+)
+
+_CHUNK_SELECT = (
+    "select c.id, c.doc_id, d.title as doc_title, c.chunk_idx, c.page, c.heading_path, "
+    "c.content, c.char_count from doc_chunks c join documents d on d.id = c.doc_id"
 )
 
 
@@ -34,6 +39,11 @@ class DocumentsRepo(BaseRepo):
 
     async def get(self, doc_id: Any) -> dict[str, Any] | None:
         return await self.fetch_one(f"select {_DOC_COLS} from documents where id = %s", (doc_id,))
+
+    async def list_all(self) -> list[dict[str, Any]]:
+        return await self.fetch_all(
+            f"select {_DOC_COLS} from documents order by created_at desc, id"
+        )
 
     async def slug_exists(self, slug: str) -> bool:
         row = await self.fetch_one("select 1 as x from documents where slug = %s", (slug,))
@@ -111,3 +121,12 @@ class ChunksRepo(BaseRepo):
             "select count(*) as n from doc_chunks where doc_id = %s", (doc_id,)
         )
         return int(row["n"]) if row else 0
+
+    async def list_for_doc(self, doc_id: Any, offset: int, limit: int) -> list[dict[str, Any]]:
+        return await self.fetch_all(
+            f"{_CHUNK_SELECT} where c.doc_id = %s order by c.chunk_idx offset %s limit %s",
+            (doc_id, offset, limit),
+        )
+
+    async def get(self, chunk_id: Any) -> dict[str, Any] | None:
+        return await self.fetch_one(f"{_CHUNK_SELECT} where c.id = %s", (chunk_id,))

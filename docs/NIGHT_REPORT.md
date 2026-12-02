@@ -21,6 +21,7 @@
 | 01:08 | T21 | pass (10 new tests, 90 passed 3 skipped, ruff) | see git log | no_extractable_text has no HTTP status in API.md (only a post-202 documents.error string); service maps it to 422, unused for now |
 | 01:15 | T22 | pass (7 new tests, 97 passed 3 skipped, ruff) | see git log | T23 must read PDF reader.outline itself and convert to OutlineEntry |
 | 01:25 | T23 | pass (103 passed 4 skipped, ruff; agent live CLI ingest: status ready, chunks=1, second run skipped, rows cleaned up, DB back to 0 docs) | see git log | db-marked pipeline test not run (no DATABASE_URL_TEST) |
+| 01:35 | T24 | pass (121 passed 4 skipped, ruff; agent live: upload 202 -> ready in ~3 s, duplicate 409, chunks, delete 204, DB back to empty) | see git log | API.md gaps resolved conservatively, NOT edited: zero files -> 400 invalid_file; missing files part -> 422; UploadRejection has no existing_id (only in all-rejected 409); limit 1..200 default 50; title honored only for a single file; no pool -> 503 db_unavailable. pipeline.ingest_bytes split into register_upload/process_upload |
 
 ## Morning summary
 

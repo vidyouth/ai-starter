@@ -1,5 +1,7 @@
 """Pydantic models mirroring docs/API.md section 2 (same names as the TS types)."""
 
+import uuid
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -117,3 +119,55 @@ class ChatRequest(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=10)
     mode: ChatMode | None = None  # None = server max_mode
     options: ChatOptions = Field(default_factory=ChatOptions)
+
+
+# ---------- documents (API.md section 2) ----------
+DocStatus = Literal["processing", "ready", "failed"]
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    slug: str
+    filename: str
+    mime_type: str
+    size_bytes: int
+    status: DocStatus
+    error: str | None
+    page_count: int | None
+    chunk_count: int
+    source: Literal["seed", "upload"]
+    embedding_model: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentList(BaseModel):
+    items: list[DocumentOut]
+
+
+class UploadRejection(BaseModel):
+    filename: str
+    code: str
+    message: str
+
+
+class UploadResponse(BaseModel):
+    accepted: list[DocumentOut]
+    rejected: list[UploadRejection]
+
+
+class ChunkOut(BaseModel):
+    id: uuid.UUID
+    doc_id: uuid.UUID
+    doc_title: str
+    chunk_idx: int
+    page: int | None
+    heading_path: list[str]
+    content: str
+    char_count: int
+
+
+class ChunkList(BaseModel):
+    items: list[ChunkOut]
+    total: int

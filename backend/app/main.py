@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import chat, domain, health
+from app.api import chat, documents, domain, health
 from app.api.errors import register_error_handlers
 from app.config import get_settings
 from app.db.pool import create_pool
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(domain.router)
     app.include_router(chat.router)
+    app.include_router(documents.router)
     return app
 
 

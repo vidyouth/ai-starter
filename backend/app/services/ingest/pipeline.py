@@ -8,14 +8,19 @@ import hashlib
 import io
 import logging
 import re
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from pathlib import Path, PurePath
 from typing import Any, Literal, Protocol
 
 from pypdf import PdfReader
 
 from app.db.repos.documents import ChunkRow
-from app.services.ingest.extract import IngestError, extract_pages, validate_upload
+from app.services.ingest.extract import (
+    IngestError,
+    ValidatedUpload,
+    extract_pages,
+    validate_upload,
+)
 from app.services.ingest.split import Chunk, OutlineEntry, split_pages
 
 log = logging.getLogger("app.services.ingest.pipeline")
@@ -109,6 +114,32 @@ async def _one(data: bytes) -> AsyncIterator[bytes]:
     yield data
 
 
+async def register_upload(
+    *,
+    filename: str,
+    chunks: AsyncIterable[bytes],
+    docs: DocsStore,
+    embedding_model: str,
+    source: Literal["seed", "upload"] = "upload",
+    title: str | None = None,
+) -> tuple[dict[str, Any], ValidatedUpload]:
+    """Synchronous half: validate, then insert the documents row (status processing).
+    Raises IngestError (before any row exists) for invalid or duplicate uploads."""
+    upload = await validate_upload(filename, chunks, docs.sha_exists)
+    doc_title = title or derive_title(filename, upload.extension, upload.data)
+    doc = await docs.create(
+        title=doc_title,
+        slug=await unique_slug(docs, doc_title),
+        filename=PurePath(filename).name,
+        mime_type=MIME_BY_EXT[upload.extension],
+        size_bytes=len(upload.data),
+        sha256=upload.sha256,
+        source=source,
+        embedding_model=embedding_model,
+    )
+    return doc, upload
+
+
 async def ingest_bytes(
     *,
     filename: str,
@@ -122,18 +153,31 @@ async def ingest_bytes(
 ) -> dict[str, Any]:
     """Run the whole pipeline; returns the final document row (status ready or failed).
     Raises IngestError (before any row exists) for invalid or duplicate uploads."""
-    upload = await validate_upload(filename, _one(data), docs.sha_exists)
-    doc_title = title or derive_title(filename, upload.extension, data)
-    doc = await docs.create(
-        title=doc_title,
-        slug=await unique_slug(docs, doc_title),
-        filename=PurePath(filename).name,
-        mime_type=MIME_BY_EXT[upload.extension],
-        size_bytes=len(upload.data),
-        sha256=upload.sha256,
-        source=source,
+    doc, upload = await register_upload(
+        filename=filename,
+        chunks=_one(data),
+        docs=docs,
         embedding_model=embedding_model,
+        source=source,
+        title=title,
     )
+    return await process_upload(
+        doc, upload, docs=docs, chunks=chunks, embedder=embedder, embedding_model=embedding_model
+    )
+
+
+async def process_upload(
+    doc: dict[str, Any],
+    upload: ValidatedUpload,
+    *,
+    docs: DocsStore,
+    chunks: ChunksStore,
+    embedder: Embedder,
+    embedding_model: str,
+) -> dict[str, Any]:
+    """Background half: extract, split, embed, one-transaction insert. Never raises: any
+    failure marks the document failed. Returns the final row (status ready or failed)."""
+    doc_title = doc["title"]
     try:
         pages = await extract_pages(upload)
         outline = (
