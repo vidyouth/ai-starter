@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pgvector import Vector
+from psycopg.rows import dict_row
 
 from app.db.repos.base import BaseRepo
 
@@ -130,3 +131,29 @@ class ChunksRepo(BaseRepo):
 
     async def get(self, chunk_id: Any) -> dict[str, Any] | None:
         return await self.fetch_one(f"{_CHUNK_SELECT} where c.id = %s", (chunk_id,))
+
+    async def search(
+        self,
+        query_embedding: list[float],
+        *,
+        embedding_model: str,
+        k: int,
+        doc_ids: list[Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Top-k cosine neighbours via the HNSW index (DATA.md 2.1), best first. Returns the raw
+        similarity for every row: the threshold is applied by the caller. `iterative_scan`
+        keeps recall when the status/model/doc filters discard index candidates."""
+        q = Vector(query_embedding)
+        async with self._pool.connection() as conn, conn.transaction():
+            await conn.execute("set local hnsw.iterative_scan = relaxed_order")
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    "select c.id, c.doc_id, d.title as doc_title, d.slug as doc_slug, c.page, "
+                    "c.heading_path, c.content, 1 - (c.embedding <=> %(q)s) as similarity "
+                    "from doc_chunks c join documents d on d.id = c.doc_id "
+                    "where c.embedding_model = %(model)s and d.status = 'ready' "
+                    "and (%(doc_ids)s::uuid[] is null or c.doc_id = any(%(doc_ids)s::uuid[])) "
+                    "order by c.embedding <=> %(q)s limit %(k)s",
+                    {"q": q, "model": embedding_model, "doc_ids": doc_ids, "k": k},
+                )
+                return await cur.fetchall()

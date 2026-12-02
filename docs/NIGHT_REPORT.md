@@ -22,6 +22,7 @@
 | 01:15 | T22 | pass (7 new tests, 97 passed 3 skipped, ruff) | see git log | T23 must read PDF reader.outline itself and convert to OutlineEntry |
 | 01:25 | T23 | pass (103 passed 4 skipped, ruff; agent live CLI ingest: status ready, chunks=1, second run skipped, rows cleaned up, DB back to 0 docs) | see git log | db-marked pipeline test not run (no DATABASE_URL_TEST) |
 | 01:35 | T24 | pass (121 passed 4 skipped, ruff; agent live: upload 202 -> ready in ~3 s, duplicate 409, chunks, delete 204, DB back to empty) | see git log | API.md gaps resolved conservatively, NOT edited: zero files -> 400 invalid_file; missing files part -> 422; UploadRejection has no existing_id (only in all-rejected 409); limit 1..200 default 50; title honored only for a single file; no pool -> 503 db_unavailable. pipeline.ingest_bytes split into register_upload/process_upload |
+| 01:45 | T25 | partial-pass (129 passed 5 skipped, ruff; db-marked test never ran; live run via scratch script on real DB ok, cleaned up) | see git log | EXPLAIN uses HNSW only with planner settings forced off on a tiny table: re-check on the real manuals (T28). iterative_scan relaxed_order may return slightly out of order and repo does not re-sort. Fake-embedding scores not usable for threshold calibration |
 
 ## Morning summary
 
