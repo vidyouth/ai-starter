@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 1536
     demo_mode: bool = False
-    llm_cache: Literal["off", "read_write", "read_only"] = "off"
+    llm_cache: Literal["off", "read", "read_write"] = "off"
     cors_origins: str = "http://localhost:5173"
     allow_fault_injection: bool = False
     log_level: str = "INFO"

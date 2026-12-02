@@ -13,6 +13,7 @@
 | 23:52 | T11 | pass (18 ai tests, ruff; agent live smoke gemini cheap tier first token 1.03 s) | 7569ba8 | Main-tier latency unmeasured. Gemini response_schema may reject discriminated unions in Plan (T42 to test early) |
 | 23:58 | T10 | pass (12 tests, check-domain exit 0, live /api/domain) | 8ee8a44 | Agent's dev server on :8140 still running, its kill was denied by the classifier: stop it yourself. Query allow-list is placeholder, completed in T34 |
 | 00:03 | T12 | pass (26 ai tests, ruff); live smoke SKIPPED | see git log | ANTHROPIC_API_KEY not set and LLM_MODEL defaults to gemini; anthropic SDK 2.16 has no temperature param (not sent) |
+| 00:10 | T13 | pass (56 passed 3 skipped, ruff) | see git log | db-marked cache test skipped (no DATABASE_URL_TEST): not yet run against real Postgres. config.py llm_cache Literal changed read_only -> read (matches spec). wrap_with_cache not wired until T14 |
 
 ## Morning summary
 
