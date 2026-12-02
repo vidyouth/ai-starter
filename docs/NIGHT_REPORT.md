@@ -6,3 +6,4 @@
 
 | time | task | result | commit | notes |
 |------|------|--------|--------|-------|
+| 23:26 | T15 | pass (lint, tsc, build green; token smoke page screenshot by agent) | pending | Left unused src/App.css and src/assets/{hero.png,react.svg,vite.svg}: deleting files needs your OK |
