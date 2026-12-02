@@ -14,6 +14,7 @@
 | 23:58 | T10 | pass (12 tests, check-domain exit 0, live /api/domain) | 8ee8a44 | Agent's dev server on :8140 still running, its kill was denied by the classifier: stop it yourself. Query allow-list is placeholder, completed in T34 |
 | 00:03 | T12 | pass (26 ai tests, ruff); live smoke SKIPPED | see git log | ANTHROPIC_API_KEY not set and LLM_MODEL defaults to gemini; anthropic SDK 2.16 has no temperature param (not sent) |
 | 00:10 | T13 | pass (56 passed 3 skipped, ruff) | see git log | db-marked cache test skipped (no DATABASE_URL_TEST): not yet run against real Postgres. config.py llm_cache Literal changed read_only -> read (matches spec). wrap_with_cache not wired until T14 |
+| 00:25 | T16 | pass (tsc app config, lint, 17 vitest; Playwright scroll-independence + accent change verified by agent, screenshots in docs/screens/) | see git log | Vite dev server PID 20752 left on :5173 (kill denied): stop it. Unused pages/TokenSmoke.tsx left (deletion needs OK). Copilot input unwired (TODO(stub) until T18) |
 
 ## Morning summary
 

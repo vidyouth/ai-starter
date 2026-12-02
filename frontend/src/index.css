@@ -170,6 +170,12 @@
   }
   html {
     @apply font-sans;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-control) transparent;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-control) transparent;
   }
   body {
     @apply bg-background text-foreground text-body antialiased;
