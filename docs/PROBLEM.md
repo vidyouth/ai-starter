@@ -73,3 +73,17 @@ Each is a way to shape the starter. All three meet the spec. They differ in wher
 *Wow moment:* the critic catches the draft's wrong MTTR figure live on the timeline, re-queries, and corrects it. Then the Evals page shows "critic on: 92% vs off: 71%".
 
 **Recommendation: A as the backbone, plus a thin slice of B and the critic and confidence parts of C.** Keep the domain seam config-driven from L0 (one `domain/` folder, a KPI and tool allow-list in config, no domain strings in core). Make the critic a real number-checker with computed confidence. Skip the second domain pack unless time remains. Why: A keeps every day demo-safe. Without B's seam from day one, a later refactor costs more than the seam does. C's critic is the cheapest feature that impresses engineer judges.
+
+## Chosen angle
+**Merge: A as backbone + B's config-driven domain seam from L0 + C's critic and computed confidence.** Decided 2026-12-02.
+
+- **A (backbone):** build L0 → L1 → L2 → L3 → MZ in order; tag `demo-safe-*` after each layer.
+- **B (seam only):** all domain specifics (entities, KPI definitions as allow-listed parameterized queries, tool descriptions, prompts, eval set, branding) live in one domain pack plus a config file. No domain strings in core code. The second domain pack is **skipped**; `docs/SWAP_DOMAIN.md` plus the one manufacturing pack is enough proof.
+- **C (trust):** the critic checks every number in the draft against tool outputs and loops back on a mismatch. Confidence is computed from retrieval scores plus the critic verdict, never self-reported by the LLM. The agent refuses when evidence is weak.
+
+### Answers to open questions
+1. **Team:** built solo now, then used by a 3-4 person team on Dec 7. docker-compose and the live telemetry simulator stay in scope. Docs must let teammates onboard fast.
+2. **Network:** the venue has reliable internet, so the demo runs **live** against the LLM APIs. `DEMO_MODE` is a lightweight fallback only: cached responses for the scripted demo questions, to survive rate limits or outages. No full offline replay, no Ollama.
+3. **Swappability proof:** swap guide plus one domain pack is enough.
+4. **Supabase:** project ref `dfcoltjwhzvrsmlarfxu` (set in `.mcp.json`). The `vector` extension is not enabled yet, so the first migration runs `create extension if not exists vector`.
+5. **Hosting:** localhost only. A deployed backup URL is a stretch task in MZ.
