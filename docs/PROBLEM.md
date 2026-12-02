@@ -5,7 +5,7 @@ Source: `docs/PROBLEM_STATEMENT_RAW.md` (verbatim spec). Today: 2026-12-02. Hack
 ## 1. Restated problem
 **Who hurts:** our hackathon team. In a 2-day event, teams typically burn an estimated 25-40% of build time (roughly 10-16 of ~40 working hours; our estimate, not a sourced figure) on boilerplate: app shell, LLM wiring, streaming, RAG plumbing, deploy, before touching the actual problem. That leaves too little time for depth and polish.
 **What we build:** a working, tested starter with the architecture most AI hackathon solutions need (streaming chat, RAG with citations, tool-using agent, live dashboard, evals). It ships with a sample domain, a manufacturing-line ops copilot, that can be swapped through seed data, prompts and one config file.
-**Why now:** the real problem statement arrives on Dec 7, so we have about 4-5 days. The sample domain also matters for its own sake: unplanned downtime is widely reported to cost large manufacturers about 11% of revenue (Siemens "True Cost of Downtime" 2024, cited from memory; verify in /research). Bosch judges will recognise that pain straight away.
+**Why now:** the real problem statement arrives on Dec 7, so we have about 4-5 days. The sample domain also matters for its own sake: unplanned downtime costs the world's 500 largest companies about $1.4T a year, roughly 11% of their revenue (Siemens "True Cost of Downtime" 2024; confirmed from secondary coverage in docs/RESEARCH.md, exact sentence not checked against the primary PDF). Bosch judges will recognise that pain straight away.
 
 ## 2. Requirements
 ### Explicit (faithful to spec)
