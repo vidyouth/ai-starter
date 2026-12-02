@@ -1,0 +1,7 @@
+{
+  "timeout": 300,
+  "commands": [
+    {"dir": "backend", "requires": "pyproject.toml", "cmd": "uv run ruff check . && uv run pytest -q -x"},
+    {"dir": "frontend", "requires": "node_modules", "cmd": "npx tsc --noEmit"}
+  ]
+}
