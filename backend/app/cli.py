@@ -37,6 +37,14 @@ def _expand_paths(paths: list[str]) -> list[Path]:
     return out
 
 
+def domain_doc_files(domain_id: str) -> list[Path]:
+    """Files under domain/<id>/docs/. A .md with a same-stem .pdf is the PDF's source: skipped."""
+    loaded = load_domain(domain_id)
+    files = _expand_paths([str(loaded.root / "docs")])
+    pdf_stems = {f.stem for f in files if f.suffix.lower() == ".pdf"}
+    return [f for f in files if not (f.suffix.lower() == ".md" and f.stem in pdf_stems)]
+
+
 async def ingest(paths: list[str]) -> int:
     """Ingest files (or each .pdf/.md/.txt in a directory) as source=seed; sha256-idempotent."""
     from app.ai.factory import build_embedder
@@ -89,14 +97,31 @@ def main(argv: list[str] | None = None) -> int:
     cd = sub.add_parser("check-domain", help="validate domain/<id>/ without starting the server")
     cd.add_argument("--domain", default=None, help="pack id (default: DOMAIN setting)")
     ig = sub.add_parser("ingest", help="ingest .pdf/.md/.txt files (source=seed, idempotent)")
-    ig.add_argument("paths", nargs="+", help="files or directories")
+    ig.add_argument("paths", nargs="*", help="files or directories")
+    ig.add_argument(
+        "--domain",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="ID",
+        help="ingest domain/<ID>/docs/ (ID defaults to the DOMAIN setting)",
+    )
     args = parser.parse_args(argv)
     if args.command == "check-domain":
         return check_domain(args.domain or get_settings().domain)
     if args.command == "ingest":
         if sys.platform == "win32":  # psycopg async cannot run on the ProactorEventLoop
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-        return asyncio.run(ingest(args.paths))
+        paths = list(args.paths)
+        if args.domain is not None:
+            try:
+                paths += [str(f) for f in domain_doc_files(args.domain or get_settings().domain)]
+            except DomainError as e:
+                print(f"FAIL: {e}", file=sys.stderr)
+                return 1
+        if not paths:
+            parser.error("ingest needs paths or --domain")
+        return asyncio.run(ingest(paths))
     return 2
 
 
