@@ -10,8 +10,8 @@ def test_health_ok(client):
     r = client.get("/health")
     assert r.status_code == 200
     body = r.json()
-    assert body["status"] == "ok"
-    assert body["db"]["error"] == "unknown"
+    assert body["status"] == "degraded"  # no DATABASE_URL in tests
+    assert body["db"] == {"ok": False, "latency_ms": None, "error": "DATABASE_URL not set"}
     assert body["llm"]["provider"] == "gemini"
     assert body["embedding"]["dim"] == 1536
 

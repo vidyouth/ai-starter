@@ -1,16 +1,34 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import health
 from app.api.errors import register_error_handlers
 from app.config import get_settings
+from app.db.pool import create_pool
 from app.logging_config import setup_logging
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = app.dependency_overrides.get(get_settings, get_settings)()
+    pool = create_pool(settings.database_url)
+    app.state.pool = pool
+    if pool is not None:
+        await pool.open(wait=False)  # never blocks or fails boot; /health reports db state
+    try:
+        yield
+    finally:
+        if pool is not None:
+            await pool.close()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging(settings.log_level)
-    app = FastAPI(title="AI Ops Copilot")
+    app = FastAPI(title="AI Ops Copilot", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

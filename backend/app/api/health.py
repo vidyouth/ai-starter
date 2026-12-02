@@ -2,9 +2,11 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from psycopg_pool import AsyncConnectionPool
 
 from app.api.schemas import DbHealth, EmbeddingHealth, HealthResponse, LlmHealth
 from app.config import Settings, get_settings
+from app.db.pool import get_pool, ping
 
 router = APIRouter()
 
@@ -17,12 +19,16 @@ def _version() -> str:
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health(settings: Annotated[Settings, Depends(get_settings)]) -> HealthResponse:
-    # TODO(stub): real DB ping lands in T09 and LLM check in T11; reported as unknown until then.
+async def health(
+    settings: Annotated[Settings, Depends(get_settings)],
+    pool: Annotated[AsyncConnectionPool | None, Depends(get_pool)],
+) -> HealthResponse:
+    # TODO(stub): LLM reachability check lands in T11.
+    db_ok, latency_ms, db_error = await ping(pool)
     return HealthResponse(
-        status="ok",
+        status="ok" if db_ok else "degraded",
         version=_version(),
-        db=DbHealth(ok=False, latency_ms=None, error="unknown"),
+        db=DbHealth(ok=db_ok, latency_ms=latency_ms, error=db_error),
         llm=LlmHealth(
             provider=settings.llm_provider,
             model=settings.llm_model,

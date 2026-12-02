@@ -8,6 +8,8 @@
 |------|------|--------|--------|-------|
 | 23:26 | T15 | pass (lint, tsc, build green; token smoke page screenshot by agent) | 1b549d9 | Left unused src/App.css and src/assets/{hero.png,react.svg,vite.svg}: deleting files needs your OK |
 | 23:26 | T08 | pass (ruff clean, 4 pytest passed, live /health OK on :8124) | 5707e58 | Ports 8000 held by 2 stale processes (PIDs 22404, 28808) the agent could not kill; env_ignore_empty=True added in config.py. /health db is ok=false/error=unknown until T09 |
+| 23:42 | T17 | pass (17 vitest, lint, tsc clean) | 9b1b7f0 | types.ts verbatim from API.md; vite.config switched to vitest/config |
+| 23:45 | T09 | pass (ruff clean, 6 passed 2 skipped, live /health db ok 338ms on :8131 by agent) | see git log | Plain `uvicorn` on Windows uses Proactor loop and psycopg async fails there (/health degraded); `fastapi dev` is fine. Stale servers on 8000/8124 still need killing |
 
 ## Morning summary
 
