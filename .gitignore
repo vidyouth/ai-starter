@@ -8,3 +8,5 @@ __pycache__/
 .claude/night-shift.state.json
 
 .playwright-mcp/
+dist/
+*.tsbuildinfo
