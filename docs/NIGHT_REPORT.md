@@ -20,6 +20,7 @@
 | 01:00 | T20 | pass (80 passed 3 skipped, ruff; agent live smoke embed dim=1536 norm=1.0) | see git log | Embedding retries only 2 (0.5/1 s): raise if bulk ingest hits free-tier 429. Embeddings Gemini-only regardless of LLM_PROVIDER. Mid-run the gate briefly failed on the agent's half-finished gemini.py edit (transient, resolved) |
 | 01:08 | T21 | pass (10 new tests, 90 passed 3 skipped, ruff) | see git log | no_extractable_text has no HTTP status in API.md (only a post-202 documents.error string); service maps it to 422, unused for now |
 | 01:15 | T22 | pass (7 new tests, 97 passed 3 skipped, ruff) | see git log | T23 must read PDF reader.outline itself and convert to OutlineEntry |
+| 01:25 | T23 | pass (103 passed 4 skipped, ruff; agent live CLI ingest: status ready, chunks=1, second run skipped, rows cleaned up, DB back to 0 docs) | see git log | db-marked pipeline test not run (no DATABASE_URL_TEST) |
 
 ## Morning summary
 
