@@ -19,6 +19,7 @@
 | 00:50 | T49 | pass (34 vitest total, 17 new; lint, tsc clean) | see git log | Minor API.md §4 gap: no node_end(refuse)/gate verdict; reducer infers gate transition from node_start(draft/refuse). API.md not changed |
 | 01:00 | T20 | pass (80 passed 3 skipped, ruff; agent live smoke embed dim=1536 norm=1.0) | see git log | Embedding retries only 2 (0.5/1 s): raise if bulk ingest hits free-tier 429. Embeddings Gemini-only regardless of LLM_PROVIDER. Mid-run the gate briefly failed on the agent's half-finished gemini.py edit (transient, resolved) |
 | 01:08 | T21 | pass (10 new tests, 90 passed 3 skipped, ruff) | see git log | no_extractable_text has no HTTP status in API.md (only a post-202 documents.error string); service maps it to 422, unused for now |
+| 01:15 | T22 | pass (7 new tests, 97 passed 3 skipped, ruff) | see git log | T23 must read PDF reader.outline itself and convert to OutlineEntry |
 
 ## Morning summary
 
