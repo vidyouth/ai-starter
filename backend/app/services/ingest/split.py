@@ -1,7 +1,7 @@
 """Heading-aware splitter (ARCHITECTURE section 9, step 3). Pure: no DB, no FastAPI.
 
 Markdown/TXT pages (page is None) track the `#..######` heading path. PDF pages detect
-numbered (`4.2 Torque drift`) and ALL-CAPS headings, or use a supplied outline. Chunks are
+numbered (`4.2 Heading text`) and ALL-CAPS headings, or use a supplied outline. Chunks are
 800-1000 chars (overlap included), carry ~120 chars of overlap with the previous chunk of
 the same section, and never cross a page boundary or a heading.
 """

@@ -39,10 +39,15 @@ class AgentRunsRepo(BaseRepo):
         usage: dict[str, Any] | None,
         demo_replay: bool,
         error: str | None,
+        refused: bool = False,
+        confidence: float | None = None,
+        confidence_band: str | None = None,
+        iterations: int = 0,
     ) -> None:
         await self.execute(
             "update agent_runs set status = %s, answer = %s, final = %s, events = %s,"
-            " latency_ms = %s, first_token_ms = %s, usage = %s, demo_replay = %s, error = %s"
+            " latency_ms = %s, first_token_ms = %s, usage = %s, demo_replay = %s, error = %s,"
+            " refused = %s, confidence = %s, confidence_band = %s, iterations = %s"
             " where id = %s",
             (
                 status,
@@ -54,6 +59,10 @@ class AgentRunsRepo(BaseRepo):
                 Jsonb(usage) if usage is not None else None,
                 demo_replay,
                 error,
+                refused,
+                confidence,
+                confidence_band,
+                iterations,
                 run_id,
             ),
         )

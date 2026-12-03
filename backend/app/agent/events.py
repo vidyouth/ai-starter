@@ -1,5 +1,5 @@
-"""SSE event payloads (API.md section 2). Only the events used by mode=direct exist so far;
-the rest (node_start, plan, tool_call, ...) land with the graph in L1/L2."""
+"""SSE event payloads (API.md section 2). Events used by mode=direct and mode=rag exist so far;
+the rest (node_start, plan, critic, ...) land with the graph in L2."""
 
 from typing import ClassVar, Literal
 
@@ -34,6 +34,27 @@ class RunStartEvent(SseEnvelope):
     model_cheap: str
     demo_replay: bool = False
     fault_injection: bool = False
+
+
+class ToolCallEvent(SseEnvelope):
+    event: ClassVar[str] = "tool_call"
+    iteration: int
+    step_id: str
+    tool: Literal["search_docs", "query_records", "compute_stats"]
+    args: dict
+
+
+class ToolResultEvent(SseEnvelope):
+    event: ClassVar[str] = "tool_result"
+    iteration: int
+    step_id: str
+    tool: Literal["search_docs", "query_records", "compute_stats"]
+    ok: bool
+    duration_ms: int
+    summary: str
+    refs: list[str] = Field(default_factory=list)
+    preview: dict | None = None
+    error: str | None = None
 
 
 class TokenEvent(SseEnvelope):

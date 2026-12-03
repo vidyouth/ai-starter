@@ -49,6 +49,26 @@ def build_result(
     )
 
 
+async def search_docs_with_rows(
+    args: SearchDocsArgs,
+    *,
+    repo: ChunkSearcher,
+    embedder: Embedder,
+    min_similarity: float,
+    ref_start: int = 1,
+) -> tuple[SearchDocsResult, list[dict[str, Any]]]:
+    """Like `search_docs` but also returns the raw rows (before the threshold), so a refusal can
+    name the nearest sources that were too weak to answer from."""
+    [vec] = await embedder.embed([args.query], task="query")
+    rows = await repo.search(
+        vec,
+        embedding_model=embedder.model,
+        k=args.k,
+        doc_ids=[str(d) for d in args.doc_ids] if args.doc_ids else None,
+    )
+    return build_result(rows, min_similarity=min_similarity, ref_start=ref_start), rows
+
+
 async def search_docs(
     args: SearchDocsArgs,
     *,
@@ -57,11 +77,7 @@ async def search_docs(
     min_similarity: float,
     ref_start: int = 1,
 ) -> SearchDocsResult:
-    [vec] = await embedder.embed([args.query], task="query")
-    rows = await repo.search(
-        vec,
-        embedding_model=embedder.model,
-        k=args.k,
-        doc_ids=[str(d) for d in args.doc_ids] if args.doc_ids else None,
+    result, _ = await search_docs_with_rows(
+        args, repo=repo, embedder=embedder, min_similarity=min_similarity, ref_start=ref_start
     )
-    return build_result(rows, min_similarity=min_similarity, ref_start=ref_start)
+    return result

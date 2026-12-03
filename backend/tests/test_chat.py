@@ -47,7 +47,7 @@ def parse(body: str) -> list[tuple[str, int, dict[str, Any]]]:
 def make_client(llm: FakeLLM, store: MemoryStore | None = None):
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
-    app.dependency_overrides[get_llm_factory] = lambda: (lambda: llm)
+    app.dependency_overrides[get_llm_factory] = lambda: lambda: llm
     app.dependency_overrides[get_runs_repo] = lambda: store
     return TestClient(app)
 
@@ -81,7 +81,11 @@ def test_persona_and_history_reach_llm():
     with make_client(llm) as c:
         c.post(
             "/api/chat",
-            json={"message": "q", "history": [{"role": "user", "content": "earlier"}]},
+            json={
+                "message": "q",
+                "mode": "direct",
+                "history": [{"role": "user", "content": "earlier"}],
+            },
         )
     roles = [m.role for m in llm.calls[0]["messages"]]
     assert roles == ["system", "user", "user"]
@@ -124,7 +128,7 @@ def test_llm_unavailable_is_503():
 def test_llm_error_emits_error_then_done():
     store = MemoryStore()
     with make_client(ErrorLLM(texts=["abcdefgh"]), store) as c:
-        r = c.post("/api/chat", json={"message": "hi"})
+        r = c.post("/api/chat", json={"message": "hi", "mode": "direct"})
     evs = parse(r.text)
     names = [e[0] for e in evs]
     assert names == ["run_start", "token", "error", "done"]
@@ -136,7 +140,10 @@ def test_llm_error_emits_error_then_done():
 
 def test_fault_injection_forbidden():
     with make_client(FakeLLM()) as c:
-        r = c.post("/api/chat", json={"message": "hi", "options": {"fault_injection": True}})
+        r = c.post(
+            "/api/chat",
+            json={"message": "hi", "mode": "direct", "options": {"fault_injection": True}},
+        )
     evs = parse(r.text)
     assert [e[0] for e in evs] == ["run_start", "error", "done"]
     assert evs[1][2]["code"] == "forbidden_option"
@@ -145,7 +152,7 @@ def test_fault_injection_forbidden():
 async def test_cancel_marks_run_cancelled():
     store = MemoryStore()
     svc = ChatService(FakeLLM(texts=["a long answer " * 5]), store, Settings(_env_file=None), "")
-    gen = svc.stream(ChatRequest(message="hi"), "run-1")
+    gen = svc.stream(ChatRequest(message="hi", mode="direct"), "run-1")
     assert (await anext(gen)).event == "run_start"
     assert (await anext(gen)).event == "token"
     await gen.aclose()
@@ -164,7 +171,9 @@ async def test_cancelled_task_through_ping_wrapper_marks_cancelled():
     from app.api.sse import frames
 
     svc = ChatService(SlowLLM(texts=["abc"]), store, Settings(_env_file=None), "")
-    stream = with_pings(frames(svc.stream(ChatRequest(message="hi"), "run-2")), interval=0.05)
+    stream = with_pings(
+        frames(svc.stream(ChatRequest(message="hi", mode="direct"), "run-2")), interval=0.05
+    )
 
     async def consume():
         async for _ in stream:

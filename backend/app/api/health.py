@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from psycopg_pool import AsyncConnectionPool
 
+from app.api.modes import MAX_MODE
 from app.api.schemas import DbHealth, EmbeddingHealth, HealthResponse, LlmHealth
 from app.config import Settings, get_settings
 from app.db.pool import get_pool, ping
@@ -38,5 +39,5 @@ async def health(
         domain=settings.domain,
         demo_mode=settings.demo_mode,
         recordings=0,  # TODO(stub): recordings loader
-        max_mode="direct",  # TODO(stub): bump as layers land
+        max_mode=MAX_MODE,
     )
