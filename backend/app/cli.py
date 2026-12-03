@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import re
 import sys
 from pathlib import Path
 
@@ -91,6 +92,104 @@ async def ingest(paths: list[str]) -> int:
     return 1 if failures else 0
 
 
+def _percentile(values: list[float], q: float) -> float:
+    s = sorted(values)
+    pos = q * (len(s) - 1)
+    lo = int(pos)
+    hi = min(lo + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (pos - lo)
+
+
+def propose_thresholds(answerable: list[float], off_topic: list[float]) -> tuple[float, float]:
+    """Pure: (min, strong) from the top-1 similarity of each question.
+
+    min = midpoint between the highest off-topic max and the 20th percentile of answerable maxes
+    when they are separated (so >= 80 % of answerable pass), else just above the off-topic max.
+    strong = median of the answerable maxes, never below min."""
+    off_hi = max(off_topic)
+    p20 = _percentile(answerable, 0.2)
+    lo = round((off_hi + p20) / 2, 2) if p20 > off_hi else round(off_hi + 0.01, 2)
+    strong = max(round(_percentile(answerable, 0.5), 2), lo)
+    return lo, strong
+
+
+def write_retrieval_thresholds(yaml_path: Path, min_sim: float, strong: float) -> None:
+    """Rewrite only the `retrieval:` line of domain.yaml (keeps the rest byte-identical)."""
+    text = yaml_path.read_text(encoding="utf-8")
+    pat = re.compile(
+        r"(retrieval:\s*\{[^}]*?)min_similarity:\s*[\d.]+,\s*strong_similarity:\s*[\d.]+"
+    )
+    new_text, n = pat.subn(
+        lambda m: f"{m.group(1)}min_similarity: {min_sim}, strong_similarity: {strong}", text
+    )
+    if n != 1:
+        raise DomainError(f"could not find the retrieval thresholds line in {yaml_path}")
+    new_text = re.sub(r"[ \t]*# TODO\(stub\): thresholds are placeholders[^\n]*\n", "", new_text)
+    yaml_path.write_text(new_text, encoding="utf-8")
+
+
+async def calibrate_retrieval(domain_id: str, write: bool) -> int:
+    """Embed the pack's calibration questions, print top-1 similarity per question, propose
+    thresholds, and (with --write) store them in domain.yaml. Read-only on the database."""
+    import yaml
+
+    from app.ai.factory import build_embedder
+    from app.db.pool import create_pool
+    from app.db.repos.documents import ChunksRepo
+
+    try:
+        loaded = load_domain(domain_id)
+        qs = yaml.safe_load((loaded.root / "calibration_questions.yaml").read_text("utf-8"))
+        answerable, off_topic = list(qs["answerable"]), list(qs["off_topic"])
+    except (DomainError, OSError, KeyError, TypeError, yaml.YAMLError) as e:
+        print(f"FAIL: calibration questions: {e}", file=sys.stderr)
+        return 1
+    s = get_settings()
+    pool = create_pool(s.database_url)
+    if pool is None:
+        print("FAIL: DATABASE_URL not set", file=sys.stderr)
+        return 1
+    embedder = build_embedder(s)
+    k = loaded.pack.agent.retrieval.top_k
+    await pool.open(wait=True)
+    maxes: dict[str, list[float]] = {"answerable": [], "off_topic": []}
+    try:
+        repo = ChunksRepo(pool)
+        for group, questions in (("answerable", answerable), ("off_topic", off_topic)):
+            print(f"-- {group}")
+            for q in questions:
+                [vec] = await embedder.embed([q], task="query")
+                rows = await repo.search(vec, embedding_model=embedder.model, k=k)
+                top = float(rows[0]["similarity"]) if rows else 0.0
+                maxes[group].append(top)
+                print(f"  {top:.3f}  {q}  -> {rows[0]['doc_slug'] if rows else '-'}")
+    except Exception as e:  # missing key / persistent 429: skip with a note, change nothing
+        print(f"SKIPPED: embedding or search failed ({type(e).__name__}: {e})", file=sys.stderr)
+        return 1
+    finally:
+        await pool.close()
+    a, o = maxes["answerable"], maxes["off_topic"]
+    lo, strong = propose_thresholds(a, o)
+    pass_a = sum(1 for x in a if x >= lo)
+    print(
+        f"answerable max-sim: min {min(a):.3f} p20 {_percentile(a, 0.2):.3f} "
+        f"median {_percentile(a, 0.5):.3f} max {max(a):.3f}"
+    )
+    print(f"off-topic  max-sim: min {min(o):.3f} median {_percentile(o, 0.5):.3f} max {max(o):.3f}")
+    print(f"proposed min_similarity={lo} strong_similarity={strong}")
+    ok_off = all(x < lo for x in o)
+    print(
+        f"off-topic all < min: {ok_off}; answerable >= min: {pass_a}/{len(a)} "
+        f"({pass_a / len(a):.0%})"
+    )
+    met = ok_off and pass_a / len(a) >= 0.8
+    print("TARGETS MET" if met else "TARGETS NOT MET (thresholds not written)")
+    if met and write:
+        write_retrieval_thresholds(loaded.root / "domain.yaml", lo, strong)
+        print("domain.yaml updated")
+    return 0 if met else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -106,6 +205,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="ID",
         help="ingest domain/<ID>/docs/ (ID defaults to the DOMAIN setting)",
     )
+    cr = sub.add_parser(
+        "calibrate-retrieval", help="measure similarity distribution, set thresholds"
+    )
+    cr.add_argument("--domain", default=None, help="pack id (default: DOMAIN setting)")
+    cr.add_argument("--write", action="store_true", help="write thresholds into domain.yaml")
     args = parser.parse_args(argv)
     if args.command == "check-domain":
         return check_domain(args.domain or get_settings().domain)
@@ -122,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
         if not paths:
             parser.error("ingest needs paths or --domain")
         return asyncio.run(ingest(paths))
+    if args.command == "calibrate-retrieval":
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        return asyncio.run(calibrate_retrieval(args.domain or get_settings().domain, args.write))
     return 2
 
 

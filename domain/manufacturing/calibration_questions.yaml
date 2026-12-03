@@ -1,0 +1,20 @@
+# Retrieval threshold calibration set (used by `app.cli calibrate-retrieval`).
+# answerable: each is covered by the ingested manuals. off_topic: plausible user asks outside them.
+answerable:
+  - "What torque range should the capper apply to each cap?"
+  - "What does fault code TRQ-02 mean and how do I fix it?"
+  - "How do I clean a clogged filler valve?"
+  - "What is the minimum supply air pressure for the machines?"
+  - "Why does the conveyor drive trip on overload?"
+  - "What is the lockout/tagout procedure before opening a guard?"
+  - "At what thickness should the clutch pads be replaced?"
+  - "How do I calibrate the fill level on the rotary filler?"
+  - "What are the VFD acceleration and deceleration ramp settings?"
+  - "Capper torque keeps drifting and air pressure is low, what should I check?"
+off_topic:
+  - "What is the capital of France?"
+  - "Give me a recipe for chocolate chip cookies."
+  - "Write a Python function that reverses a string."
+  - "How many vacation days do employees get per year?"
+  - "Who won the football world cup in 2018?"
+  - "How do I change a flat tyre on my car?"

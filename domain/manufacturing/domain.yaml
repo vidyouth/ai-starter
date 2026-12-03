@@ -15,8 +15,7 @@ prompts:
   planner_hints: prompts/planner_hints.md
   refusal: prompts/refusal.md
 agent:
-  # TODO(stub): thresholds are placeholders, calibrate from golden cases in L1.
-  retrieval: { top_k: 6, min_similarity: 0.55, strong_similarity: 0.78 }
+  retrieval: { top_k: 6, min_similarity: 0.62, strong_similarity: 0.75 }
   max_iterations: 3
   max_tool_calls: 8
 suggested_questions:
