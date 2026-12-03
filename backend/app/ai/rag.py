@@ -115,6 +115,13 @@ def band_for(score: float) -> str:
     return "high" if score >= 0.75 else "medium" if score >= 0.5 else "low"
 
 
+def retrieval_score(s_bar: float, *, min_similarity: float, strong_similarity: float) -> float:
+    """r = clamp((s_bar - min) / (strong - min), 0, 1), rounded to 3 places."""
+    span = strong_similarity - min_similarity
+    r = 1.0 if span <= 0 else min(1.0, max(0.0, (s_bar - min_similarity) / span))
+    return round(r, 3)
+
+
 def retrieval_confidence(
     chunks: list[RetrievedChunk],
     cited_refs: list[str],
@@ -132,9 +139,7 @@ def retrieval_confidence(
     if not pool:
         return RetrievalConfidence(0.0, "low", 0.0, "no sources")
     s_bar = sum(c.similarity for c in pool) / len(pool)
-    span = strong_similarity - min_similarity
-    r = 1.0 if span <= 0 else min(1.0, max(0.0, (s_bar - min_similarity) / span))
-    r = round(r, 3)
+    r = retrieval_score(s_bar, min_similarity=min_similarity, strong_similarity=strong_similarity)
     return RetrievalConfidence(
         score=r,
         band=band_for(r),
