@@ -63,7 +63,7 @@ export function asText(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null
 }
 
-/** "line 3, days 30" from a params object; scalars only, so no domain knowledge needed. */
+/** "unit 7, days 30" from a params object; scalars only, so no domain knowledge needed. */
 export function paramsText(v: unknown): string | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
   const parts = Object.entries(v).flatMap(([k, val]) =>

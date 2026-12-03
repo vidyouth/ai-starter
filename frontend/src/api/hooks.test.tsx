@@ -41,7 +41,7 @@ describe('useRecord', () => {
   })
 
   it('fetches /api/refs/{bare id} when enabled', async () => {
-    const detail = { ref: 'R:INC-1001', entity: 'incident', label: 'INC-1001 · TRQ-02', fields: { severity: 'high' } }
+    const detail = { ref: 'R:INC-1001', entity: 'event', label: 'INC-1001 · TRQ-02', fields: { severity: 'high' } }
     const fetchMock = vi.fn().mockResolvedValue(json(200, detail))
     vi.stubGlobal('fetch', fetchMock)
     const { result } = renderHook(() => useRecord('R:INC-1001', true), { wrapper: wrapper() })

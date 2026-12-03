@@ -26,7 +26,7 @@ class StreamBuilder {
 }
 
 const planSteps: PlanStep[] = [
-  { id: 's1', tool: 'search_docs', args: { query: 'capper torque drift stoppage causes', k: 6 }, depends_on: [] },
+  { id: 's1', tool: 'search_docs', args: { query: 'torque drift stoppage causes', k: 6 }, depends_on: [] },
   { id: 'q1', tool: 'query_records', args: { query_name: 'incidents_by_line', params: { line: 3, days: 30 } }, depends_on: [] },
   {
     id: 'k1', tool: 'compute_stats',
@@ -52,7 +52,7 @@ function failReport(iteration: number): CriticReport {
 
 function finalPayload(over: Partial<FinalEvent> = {}): Payload<'final'> {
   return {
-    answer: 'Line 3 stops are dominated by capper torque drift on CAP-301 (41.7% of downtime [K1]).',
+    answer: 'Unit 7 stops are dominated by torque drift on CAP-301 (41.7% of downtime [K1]).',
     refused: false, refusal_reason: null, citations: [], data_refs: [], stats: [],
     confidence: {
       score: 0.78, band: 'high', components: { retrieval: 0.9, data: 1, critic: 1 },
@@ -87,7 +87,7 @@ function planAndTools(b: StreamBuilder, it: number, t0: number): number {
   b.add('tool_call', t + 40, { iteration: it, step_id: 'k1', tool: 'compute_stats', args: planSteps[2].args })
   b.add('tool_result', t + 44, {
     iteration: it, step_id: 'k1', tool: 'compute_stats', ok: true, duration_ms: 4,
-    summary: 'share of downtime_min by machine_id (top 3)', refs: ['K1'], preview: null, error: null,
+    summary: 'share of downtime_min by asset_id (top 3)', refs: ['K1'], preview: null, error: null,
   })
   b.add('tool_result', t + 380, {
     iteration: it, step_id: 's1', tool: 'search_docs', ok: true, duration_ms: 380,
@@ -105,8 +105,8 @@ export function successStream(): SseEvent[] {
   b.add('node_start', t + 5, { node: 'gate', iteration: 1 })
   b.add('node_end', t + 6, { node: 'gate', iteration: 1, duration_ms: 1 })
   b.add('node_start', t + 10, { node: 'draft', iteration: 1 })
-  b.add('token', t + 1500, { text: 'Line 3 stops are dominated by ', draft_version: 1 })
-  b.add('token', t + 1520, { text: 'capper torque drift.', draft_version: 1 })
+  b.add('token', t + 1500, { text: 'Unit 7 stops are dominated by ', draft_version: 1 })
+  b.add('token', t + 1520, { text: 'torque drift.', draft_version: 1 })
   b.add('node_end', t + 4000, { node: 'draft', iteration: 1, duration_ms: 3990 })
   b.add('node_start', t + 4010, { node: 'critic', iteration: 1 })
   b.add('critic', t + 4300, { report: passReport(1) })

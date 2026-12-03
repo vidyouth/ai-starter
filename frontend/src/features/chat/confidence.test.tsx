@@ -11,7 +11,7 @@ const cite = (n: number, sim: number): Citation => ({
   ref: `S${n}`,
   chunk_id: `c${n}`,
   doc_id: 'd1',
-  doc_title: 'CT-200 Capper Manual',
+  doc_title: 'CT-200 Manual',
   doc_slug: 'ct-200',
   page: 12,
   heading_path: ['4 Troubleshooting', '4.2 Torque drift'],
@@ -22,7 +22,7 @@ const cite = (n: number, sim: number): Citation => ({
 const record: DataRef = {
   ref: 'R:INC-1042',
   record_id: 'r1',
-  entity: 'incident',
+  entity: 'event',
   label: 'Torque drift on CAP-301',
   dataset: 'q1',
   fields: {},

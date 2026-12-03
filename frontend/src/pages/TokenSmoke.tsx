@@ -37,10 +37,10 @@ const swatches = [
 
 const scale = [
   { cls: 'text-kpi reading', label: 'kpi 34/36 wdth 78', sample: '97.4%' },
-  { cls: 'text-title-lg', label: 'title-lg 20/26', sample: 'Line 3 overview' },
+  { cls: 'text-title-lg', label: 'title-lg 20/26', sample: 'Unit 7 overview' },
   { cls: 'text-title', label: 'title 15/20', sample: 'Open incidents' },
-  { cls: 'text-body', label: 'body 14/21', sample: 'Capper torque drifted after the 02:10 changeover.' },
-  { cls: 'text-data', label: 'data 13/18', sample: 'Fill level low, filler 2' },
+  { cls: 'text-body', label: 'body 14/21', sample: 'Torque drifted after the 02:10 changeover.' },
+  { cls: 'text-data', label: 'data 13/18', sample: 'Level low, unit 2' },
   { cls: 'text-caption', label: 'caption 12/16', sample: '14:32:08 updated' },
   { cls: 'text-mono font-mono', label: 'mono 12.5/16', sample: 'CAP-301  INC-1057  S2' },
 ] as const

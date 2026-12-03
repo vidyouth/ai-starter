@@ -14,7 +14,7 @@ afterEach(() => {
 const record: DataRef = {
   ref: 'R:INC-1001',
   record_id: 'INC-1001',
-  entity: 'incident',
+  entity: 'event',
   label: 'INC-1001 · TRQ-02',
   dataset: 'q1',
   fields: {},
@@ -24,7 +24,7 @@ const stat: StatRef = {
   op: 'sum',
   dataset: 'q1',
   column: 'downtime_min',
-  group_by: 'machine',
+  group_by: 'asset',
   value: 312.5,
   groups: [
     { key: 'CAP-301', value: 200, n: 4 },
@@ -32,7 +32,7 @@ const stat: StatRef = {
   ],
   n: 7,
   unit: 'min',
-  description: 'Downtime by machine',
+  description: 'Downtime by asset',
 }
 
 function final(over: Partial<FinalEvent>): FinalEvent {

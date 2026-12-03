@@ -91,7 +91,7 @@ describe('timelineReducer', () => {
     const events = successStream()
     const idx = events.findIndex((e) => e.event === 'token')
     const s = reduceEvents(events.slice(0, idx + 2))
-    expect(s.draft.text).toBe('Line 3 stops are dominated by capper torque drift.')
+    expect(s.draft.text).toBe('Unit 7 stops are dominated by torque drift.')
   })
 
   it('refusal ends at the refuse step with a failed gate transition and no critic', () => {
