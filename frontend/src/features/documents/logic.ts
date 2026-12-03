@@ -65,3 +65,9 @@ export function formatAdded(iso: string, now: Date = new Date()): string {
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`
   return t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
+
+/** Plural noun for uploaded files from domain.vocabulary.document_plural; neutral when a domain pack sets none. */
+export function docNoun(vocabulary: Record<string, string> | undefined): string {
+  const v = vocabulary?.document_plural?.trim()
+  return v ? v : 'documents'
+}

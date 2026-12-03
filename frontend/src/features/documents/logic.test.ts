@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DocumentOut } from '@/api/types'
-import { failureDetail, formatAdded, MAX_BYTES, precheck, rejectionMessage, shouldPoll } from './logic'
+import { docNoun, failureDetail, formatAdded, MAX_BYTES, precheck, rejectionMessage, shouldPoll } from './logic'
 
 const doc = (status: DocumentOut['status']): DocumentOut => ({
   id: status,
@@ -71,5 +71,14 @@ describe('failureDetail / formatAdded', () => {
     expect(formatAdded('2026-12-02T10:00:00Z', now)).toBe('now')
     expect(formatAdded('2026-12-02T09:40:00Z', now)).toBe('20 min ago')
     expect(formatAdded('2026-11-20T09:40:00Z', now)).toBe('Nov 20')
+  })
+})
+
+describe('docNoun', () => {
+  it('uses the domain pack noun, else a neutral fallback', () => {
+    expect(docNoun({ document_plural: 'manuals' })).toBe('manuals')
+    expect(docNoun({ document_plural: '  ' })).toBe('documents')
+    expect(docNoun({})).toBe('documents')
+    expect(docNoun(undefined)).toBe('documents')
   })
 })

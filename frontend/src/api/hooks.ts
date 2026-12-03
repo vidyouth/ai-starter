@@ -1,7 +1,15 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { shouldPoll } from '@/features/documents/logic'
-import { api, upload } from './client'
-import type { ChunkList, ChunkOut, DocumentList, DomainPublic, HealthResponse, UploadResponse } from './types'
+import { api, ApiException, upload } from './client'
+import type {
+  ChunkList,
+  ChunkOut,
+  DocumentList,
+  DomainPublic,
+  HealthResponse,
+  RecordDetail,
+  UploadResponse,
+} from './types'
 
 export const queryKeys = {
   documents: ['documents'] as const,
@@ -9,6 +17,7 @@ export const queryKeys = {
   health: ['health'] as const,
   domain: ['domain'] as const,
   chunk: (id: string) => ['chunk', id] as const,
+  record: (id: string) => ['record', id] as const,
 }
 
 export function useHealth() {
@@ -34,6 +43,29 @@ export function useChunk(id: string | null) {
     queryFn: ({ signal }) => api.get<ChunkOut>(`/api/chunks/${encodeURIComponent(id ?? '')}`, undefined, signal),
     enabled: id !== null,
     staleTime: Infinity,
+  })
+}
+
+/** Bare record id from a ref: "R:INC-1042" -> "INC-1042". */
+export function recordIdOf(ref: string): string {
+  return ref.startsWith('R:') ? ref.slice(2) : ref
+}
+
+/** A missing record (404) is final; anything else gets one retry. */
+export function retryRecord(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiException && error.status === 404) return false
+  return failureCount < 1
+}
+
+/** Record behind an R chip (API #17). Fetched only while its hover card or sheet is open. */
+export function useRecord(ref: string, enabled: boolean) {
+  const id = recordIdOf(ref)
+  return useQuery({
+    queryKey: queryKeys.record(id),
+    queryFn: ({ signal }) => api.get<RecordDetail>(`/api/refs/${encodeURIComponent(id)}`, undefined, signal),
+    enabled,
+    staleTime: Infinity,
+    retry: retryRecord,
   })
 }
 

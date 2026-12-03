@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useDeleteDocument, useDocuments, useUploadDocuments } from '@/api/hooks'
+import { useDeleteDocument, useDocuments, useDomain, useUploadDocuments } from '@/api/hooks'
 import { ApiException } from '@/api/client'
 import type { DocumentOut, UploadRejection } from '@/api/types'
 import { ErrorState, Panel, PanelHeader } from '@/components/shell/states'
@@ -15,11 +15,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { ChunkSheet } from '@/features/documents/chunk-sheet'
 import { DocumentsSkeleton, DocumentsTable } from '@/features/documents/documents-table'
-import { precheck, rejectionMessage } from '@/features/documents/logic'
+import { docNoun, precheck, rejectionMessage } from '@/features/documents/logic'
 import { DropZone, Rejections } from '@/features/documents/upload-zone'
 
 export default function Documents() {
   const docs = useDocuments()
+  const noun = docNoun(useDomain().data?.vocabulary)
   const inputRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState(0)
   const [rejections, setRejections] = useState<UploadRejection[]>([])
@@ -82,7 +83,7 @@ export default function Documents() {
               onClick={() => inputRef.current?.click()}
               className="h-8 rounded-control bg-agent px-3 text-data text-on-agent hover:bg-agent/90"
             >
-              Upload manuals
+              Upload {noun}
             </Button>
           }
         />
@@ -93,6 +94,7 @@ export default function Documents() {
             uploading={upload.isPending}
             progress={progress}
             empty={showEmpty}
+            noun={noun}
           />
           <Rejections items={rejections} onDismiss={() => setRejections([])} />
         </div>

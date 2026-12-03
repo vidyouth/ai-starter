@@ -15,12 +15,15 @@ export function DropZone({
   uploading,
   progress,
   empty,
+  noun = 'documents',
 }: {
   inputRef: RefObject<HTMLInputElement | null>
   onFiles: (files: File[]) => void
   uploading: boolean
   progress: number
   empty: boolean
+  /** Plural doc noun from the domain pack. */
+  noun?: string
 }) {
   const [over, setOver] = useState(false)
   const pct = Math.round(progress * 100)
@@ -66,7 +69,7 @@ export function DropZone({
           <FileUp className="size-5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
           {empty && (
             <p className="max-w-[44ch] text-body text-ink-2">
-              No manuals yet. Upload one and the copilot can answer from it right away.
+              No {noun} yet. Upload one and the copilot can answer from it right away.
             </p>
           )}
           <p className={`max-w-[52ch] text-ink-muted ${empty ? 'text-caption' : 'text-data'}`}>{HINT}</p>
@@ -76,7 +79,7 @@ export function DropZone({
               onClick={() => inputRef.current?.click()}
               className="h-8 rounded-control bg-agent px-3 text-data text-on-agent hover:bg-agent/90"
             >
-              Upload manuals
+              Upload {noun}
             </Button>
           )}
         </>

@@ -10,6 +10,7 @@ vocabulary:
   entity_plural: "machines"
   event: "incident"
   event_plural: "incidents"
+  document_plural: "manuals"
 prompts:
   persona: prompts/persona.md
   planner_hints: prompts/planner_hints.md

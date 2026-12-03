@@ -1,11 +1,10 @@
-import { BookOpen, Database, Sigma } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import type { Citation } from '@/api/types'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { parseRef } from '@/lib/markers'
 
-const CHIP =
+export const CHIP =
   'mx-0.5 inline-flex h-5 items-center gap-1 rounded-chip bg-raised px-1.5 align-baseline font-mono text-[12px] leading-none text-ink'
 
 /** Ref letter in the accent, the rest in ink: "S" + "2". */
@@ -80,20 +79,5 @@ export function InvalidRef({ text }: { text: string }) {
       </TooltipTrigger>
       <TooltipContent>Ref not found in evidence</TooltipContent>
     </Tooltip>
-  )
-}
-
-/**
- * TODO(stub): R and K chips are non-interactive until T52 adds record and stat
- * hover cards and drawers.
- */
-export function StubChip({ refText }: { refText: string }) {
-  const m = parseRef(refText)
-  const Icon = m.kind === 'R' ? Database : Sigma
-  return (
-    <span className={CHIP} data-testid="stub-chip" title={m.kind === 'R' ? 'Record' : 'Computed value'}>
-      <Icon className="size-3 text-ink-2" strokeWidth={1.5} aria-hidden="true" />
-      {m.kind === 'R' ? <span>{m.label}</span> : <RefLabel text={m.label} />}
-    </span>
   )
 }

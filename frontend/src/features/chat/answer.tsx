@@ -3,14 +3,24 @@ import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markd
 import remarkGfm from 'remark-gfm'
 import { BookOpen, CircleAlert, Database, RotateCcw } from 'lucide-react'
 import { useChunk } from '@/api/hooks'
-import type { Citation, DataRef, FinalEvent } from '@/api/types'
+import type { Citation, DataRef, FinalEvent, StatRef } from '@/api/types'
 import { Bone } from '@/components/shell/states'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { evidenceFrom, linkifyMarkers, MARKER_SCHEME, NO_EVIDENCE, parseMarkers, readMarkerHref } from '@/lib/markers'
+import {
+  evidenceFrom,
+  isValidRef,
+  linkifyMarkers,
+  MARKER_SCHEME,
+  NO_EVIDENCE,
+  parseMarkers,
+  parseRef,
+  readMarkerHref,
+} from '@/lib/markers'
 import { ConfidenceIndicator, RefusalNote } from './confidence'
-import { headingPath, InvalidRef, RefLabel, SourceChip, StubChip, similarityLabel } from './citation-chip'
+import { headingPath, InvalidRef, RefLabel, SourceChip, similarityLabel } from './citation-chip'
+import { EvidenceSheet, RecordChip, StatChip, type EvidenceTarget } from './evidence-chip'
 
 export const PROSE =
   'max-w-[68ch] text-body text-ink break-words [&_p+p]:mt-3 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-1 [&_strong]:font-semibold [&_code]:rounded-chip [&_code]:bg-raised [&_code]:px-1 [&_code]:font-mono [&_code]:text-[12.5px] [&_table]:my-2 [&_table]:text-data [&_th]:border-b [&_th]:border-edge [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_td]:border-b [&_td]:border-edge [&_td]:px-2 [&_td]:py-1'
@@ -121,26 +131,26 @@ function Sources({
   )
 }
 
-/**
- * Data refs behind the answer: id + label.
- * TODO(stub): T52 replaces this with the R drawer (record fields, click to open); rendered only when refs exist.
- */
-export function Records({ refs }: { refs: DataRef[] }) {
+/** Data refs behind the answer: id + label; click opens the record sheet. */
+export function Records({ refs, onOpen }: { refs: DataRef[]; onOpen?: (t: EvidenceTarget) => void }) {
   if (refs.length === 0) return null
   return (
     <section aria-label="Records" className="max-w-[68ch] border-t border-edge pt-2">
       <h3 className="mb-1 text-caption text-ink-muted">Records</h3>
       <ul className="grid gap-0.5">
         {refs.map((r) => (
-          <li
-            key={r.ref}
-            className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-2 px-1 py-1.5"
-          >
-            <span className="flex items-center gap-1 font-mono text-[12px] text-ink">
-              <Database className="size-3 shrink-0 text-ink-2" strokeWidth={1.5} aria-hidden="true" />
-              <RefLabel text={r.ref} />
-            </span>
-            <span className="min-w-0 text-data text-ink">{r.label}</span>
+          <li key={r.ref}>
+            <button
+              type="button"
+              onClick={() => onOpen?.({ kind: 'R', record: r })}
+              className="grid w-full grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-2 rounded-control px-1 py-1.5 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-agent"
+            >
+              <span className="flex items-center gap-1 font-mono text-[12px] text-ink">
+                <Database className="size-3 shrink-0 text-ink-2" strokeWidth={1.5} aria-hidden="true" />
+                {r.record_id}
+              </span>
+              <span className="min-w-0 text-data text-ink">{r.label}</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -151,9 +161,12 @@ export function Records({ refs }: { refs: DataRef[] }) {
 /** Final answer: markdown with evidence markers turned into chips, plus Sources and the source Sheet. */
 export function Answer({ content, final }: { content: string; final: FinalEvent | null }) {
   const [open, setOpen] = useState<Citation | null>(null)
+  const [evidenceOpen, setEvidenceOpen] = useState<EvidenceTarget | null>(null)
   const evidence = useMemo(() => (final ? evidenceFrom(final) : NO_EVIDENCE), [final])
   const markdown = useMemo(() => linkifyMarkers(content, evidence), [content, evidence])
   const bySRef = useMemo(() => new Map((final?.citations ?? []).map((c) => [c.ref, c])), [final])
+  const byRRef = useMemo(() => new Map((final?.data_refs ?? []).map((d) => [d.ref, d])), [final])
+  const byKRef = useMemo(() => new Map((final?.stats ?? []).map((k): [string, StatRef] => [k.ref, k])), [final])
   const refused = final?.refused === true
   const cited = useMemo(() => {
     // A refusal cites nothing, so the nearest sources it carries are listed instead.
@@ -176,28 +189,45 @@ export function Answer({ content, final }: { content: string; final: FinalEvent 
           </a>
         )
       }
-      if (!m.valid) return <InvalidRef text={m.ref.startsWith('R:') ? m.ref.slice(2) : m.ref} />
-      const citation = bySRef.get(m.ref)
-      if (citation) return <SourceChip citation={citation} onOpen={setOpen} />
-      return <StubChip refText={m.ref} />
+      // Validity is re-checked against the final evidence: the href is model-writable text.
+      const marker = parseRef(m.ref)
+      if (isValidRef(marker, evidence)) {
+        if (marker.kind === 'S') {
+          const citation = bySRef.get(m.ref)
+          if (citation) return <SourceChip citation={citation} onOpen={setOpen} />
+        } else if (marker.kind === 'R') {
+          const record = byRRef.get(m.ref)
+          if (record) return <RecordChip record={record} onOpen={setEvidenceOpen} />
+        } else {
+          const stat = byKRef.get(m.ref)
+          if (stat) return <StatChip stat={stat} onOpen={setEvidenceOpen} />
+        }
+      }
+      return <InvalidRef text={marker.label} />
     }
     return { a: Link }
-  }, [bySRef])
+  }, [bySRef, byRRef, byKRef, evidence])
 
   return (
     <TooltipProvider delayDuration={150}>
       <div className="flex flex-col gap-3">
         <div className={PROSE}>
-          <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={urlTransform} components={components}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            urlTransform={urlTransform}
+            components={components}
+            disallowedElements={['img']}
+          >
             {markdown}
           </ReactMarkdown>
         </div>
         {final && refused && <RefusalNote />}
         {final && !refused && final.confidence && <ConfidenceIndicator confidence={final.confidence} critic={final.critic} />}
         <Sources citations={cited} onOpen={setOpen} title={refused ? 'Nearest sources' : 'Sources'} />
-        {final && !refused && <Records refs={final.data_refs} />}
+        {final && !refused && <Records refs={final.data_refs} onOpen={setEvidenceOpen} />}
       </div>
       <SourceSheet citation={open} onClose={() => setOpen(null)} />
+      <EvidenceSheet target={evidenceOpen} onClose={() => setEvidenceOpen(null)} />
     </TooltipProvider>
   )
 }
