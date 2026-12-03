@@ -1,7 +1,8 @@
-"""Chat run orchestration for mode=direct and mode=rag (no FastAPI imports).
+"""Chat run orchestration for mode=direct, rag and agent (no FastAPI imports).
 
 Direct yields run_start, token*, final, done. Rag yields run_start, tool_call, tool_result,
 token*, final, done (a weak-evidence refusal makes no LLM call). Failures yield error then done.
+Agent mode delegates to app.agent.runner.run_agent and maps its events 1:1.
 The agent_runs row is created at start and finalised exactly once, including on cancellation.
 """
 
@@ -9,7 +10,8 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from contextlib import aclosing
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -24,6 +26,7 @@ from app.agent.events import (
     ToolCallEvent,
     ToolResultEvent,
 )
+from app.agent.runner import AgentDeps, run_agent
 from app.ai.base import Embedder, LLMClient, LLMError, Message, Usage
 from app.ai.rag import (
     build_messages,
@@ -35,7 +38,7 @@ from app.ai.rag import (
 )
 from app.ai.tools.schemas import SearchDocsArgs
 from app.ai.tools.search_docs import ChunkSearcher, search_docs_with_rows
-from app.api.modes import MAX_MODE
+from app.api import modes
 from app.api.schemas import ChatRequest
 from app.config import Settings
 
@@ -120,12 +123,14 @@ class ChatService:
         settings: Settings,
         persona: str,
         rag: RagConfig | None = None,
+        agent: AgentDeps | None = None,
     ) -> None:
         self.llm = llm
         self.store = store
         self.settings = settings
         self.persona = persona
         self.rag = rag
+        self.agent = agent
 
     def _messages(self, req: ChatRequest) -> list[Message]:
         msgs = [Message(role="system", content=self.persona)] if self.persona else []
@@ -147,9 +152,80 @@ class ChatService:
         except Exception as exc:
             log.warning("agent_runs %s failed: %s", name, type(exc).__name__)
 
-    async def stream(self, req: ChatRequest, run_id: str) -> AsyncIterator[SseEnvelope]:
+    def stream(self, req: ChatRequest, run_id: str) -> AsyncIterator[SseEnvelope]:
+        if (req.mode or modes.MAX_MODE) == "agent":
+            return self._stream_agent(req, run_id)
+        return self._stream_simple(req, run_id)
+
+    async def _stream_agent(self, req: ChatRequest, run_id: str) -> AsyncIterator[SseEnvelope]:
+        """mode=agent: the runner emits run_start..done itself; this adds persistence only.
+
+        The trace stored is every event except `token`. `done` is persisted before it is yielded
+        so a client that reads `done` can fetch the finished run at once."""
+        deps = self.agent
+        if deps is None:
+            raise RuntimeError("mode=agent without AgentDeps")
         s = self.settings
-        mode = req.mode or MAX_MODE
+        deps = replace(deps, run_id=run_id)
+        trace: list[dict[str, Any]] = []
+        final: dict[str, Any] | None = None
+        error_text: str | None = None
+        t0 = time.monotonic()
+
+        await self._store_call(
+            "create",
+            run_id=run_id,
+            source="chat",
+            question=req.message,
+            mode="agent",
+            options=req.options.model_dump(),
+            provider=self.llm.provider,
+            model=s.llm_model,
+            model_cheap=s.llm_model_cheap,
+        )
+
+        async def persist(status: str) -> None:
+            fin = final or {}
+            conf = fin.get("confidence") or {}
+            usage = fin.get("usage")
+            await self._store_call(
+                "finish",
+                run_id,
+                status=status,
+                answer=fin.get("answer"),
+                final=final,
+                events=trace,
+                latency_ms=int((time.monotonic() - t0) * 1000),
+                first_token_ms=fin.get("first_token_ms"),
+                usage=usage,
+                demo_replay=bool(fin.get("demo_replay", False)),
+                error=error_text,
+                refused=bool(fin.get("refused", False)),
+                confidence=conf.get("score"),
+                confidence_band=conf.get("band"),
+                iterations=int(fin.get("iterations", 0)),
+                critic_verdict=(fin.get("critic") or {}).get("verdict"),
+            )
+
+        try:
+            async with aclosing(run_agent(req.message, req.history, req.options, deps)) as events:
+                async for ev in events:
+                    if ev.event != "token":
+                        trace.append({"event": ev.event, "data": ev.model_dump(mode="json")})
+                    if isinstance(ev, FinalEvent):
+                        final = ev.model_dump(mode="json")
+                    elif isinstance(ev, ErrorEvent):
+                        error_text = f"{ev.code}: {ev.message}"[:500]
+                    elif isinstance(ev, DoneEvent):
+                        await persist(ev.status)
+                    yield ev
+        except (asyncio.CancelledError, GeneratorExit):
+            await persist("cancelled")
+            raise
+
+    async def _stream_simple(self, req: ChatRequest, run_id: str) -> AsyncIterator[SseEnvelope]:
+        s = self.settings
+        mode = req.mode or modes.MAX_MODE
         run = _Run(run_id)
 
         await self._store_call(

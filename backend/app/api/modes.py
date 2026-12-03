@@ -2,7 +2,7 @@
 
 from app.api.schemas import ChatMode
 
-MAX_MODE: ChatMode = "rag"  # bump as layers land (direct L0, rag L1, agent L2)
+MAX_MODE: ChatMode = "agent"  # bump as layers land (direct L0, rag L1, agent L2)
 _ORDER: tuple[ChatMode, ...] = ("direct", "rag", "agent")
 
 

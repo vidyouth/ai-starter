@@ -6,6 +6,11 @@ from psycopg.types.json import Jsonb
 
 from app.db.repos.base import BaseRepo
 
+SUMMARY_COLS = (
+    "id, created_at, question, mode, status, refused, confidence_band, critic_verdict,"
+    " iterations, latency_ms, source"
+)
+
 
 class AgentRunsRepo(BaseRepo):
     async def create(
@@ -43,12 +48,13 @@ class AgentRunsRepo(BaseRepo):
         confidence: float | None = None,
         confidence_band: str | None = None,
         iterations: int = 0,
+        critic_verdict: str | None = None,
     ) -> None:
         await self.execute(
             "update agent_runs set status = %s, answer = %s, final = %s, events = %s,"
             " latency_ms = %s, first_token_ms = %s, usage = %s, demo_replay = %s, error = %s,"
-            " refused = %s, confidence = %s, confidence_band = %s, iterations = %s"
-            " where id = %s",
+            " refused = %s, confidence = %s, confidence_band = %s, iterations = %s,"
+            " critic_verdict = %s where id = %s",
             (
                 status,
                 answer,
@@ -63,6 +69,20 @@ class AgentRunsRepo(BaseRepo):
                 confidence,
                 confidence_band,
                 iterations,
+                critic_verdict,
                 run_id,
             ),
+        )
+
+    async def list_runs(self, *, limit: int, source: str) -> list[dict[str, Any]]:
+        return await self.fetch_all(
+            f"select {SUMMARY_COLS} from agent_runs where source = %s"
+            " order by created_at desc limit %s",
+            (source, limit),
+        )
+
+    async def get_run(self, run_id: str) -> dict[str, Any] | None:
+        return await self.fetch_one(
+            f"select {SUMMARY_COLS}, answer, final, events from agent_runs where id = %s",
+            (run_id,),
         )

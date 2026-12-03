@@ -109,7 +109,8 @@ def test_bad_body_is_422(body):
     assert r.json()["error"]["code"] == "validation_error"
 
 
-def test_unimplemented_mode_is_422():
+def test_unimplemented_mode_is_422(monkeypatch):
+    monkeypatch.setattr("app.api.modes.MAX_MODE", "rag")
     with make_client(FakeLLM()) as c:
         r = c.post("/api/chat", json={"message": "hi", "mode": "agent"})
     assert r.status_code == 422

@@ -123,7 +123,8 @@ def test_no_documents_refuses_without_listing_sources():
     assert final["refused"] is True and "Closest" not in final["answer"]
 
 
-def test_default_mode_is_server_max_mode_rag():
+def test_default_mode_follows_max_mode(monkeypatch):
+    monkeypatch.setattr("app.api.modes.MAX_MODE", "rag")
     llm = FakeLLM(texts=["ok [S1]"])
     with make_client(llm, FakeSearcher([row(0.9)])) as c:
         evs = parse(c.post("/api/chat", json={"message": "question here"}).text)
@@ -139,7 +140,8 @@ def test_direct_mode_still_skips_retrieval():
     assert searcher.calls == []
 
 
-def test_agent_mode_still_422():
+def test_agent_mode_422_when_not_implemented(monkeypatch):
+    monkeypatch.setattr("app.api.modes.MAX_MODE", "rag")
     with make_client(FakeLLM(), FakeSearcher([])) as c:
         r = c.post("/api/chat", json={"message": "hi", "mode": "agent"})
     assert r.status_code == 422

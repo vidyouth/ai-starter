@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -206,3 +206,30 @@ class RecordDetail(BaseModel):
     entity: str
     label: str
     fields: dict[str, JsonScalar]
+
+
+# ---------- runs (API.md section 2) ----------
+class RunSummary(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    question: str
+    mode: ChatMode
+    # "running" is a stored status (DATA.md) that API.md's RunSummary type omits: CONTRACT ISSUE.
+    status: Literal["running", "ok", "error", "cancelled"]
+    refused: bool
+    confidence_band: Literal["high", "medium", "low"] | None
+    critic_verdict: Literal["pass", "fail"] | None
+    iterations: int
+    latency_ms: int | None
+    source: Literal["chat", "eval"]
+
+
+class RunEvent(BaseModel):
+    event: str
+    data: Any
+
+
+class RunDetail(RunSummary):
+    answer: str | None
+    final: dict[str, Any] | None  # FinalEvent payload
+    events: list[RunEvent]  # full trace minus token events

@@ -26,31 +26,43 @@ async def with_pings(
 ) -> AsyncIterator[str]:
     """Yield `source` items, inserting a ping whenever it is silent for `interval` seconds.
 
-    The source runs in its own task so a wait never loses an item. On cancellation (client
-    disconnect) the pending read is cancelled and awaited first, so the source's own cleanup
-    (marking the run 'cancelled') has run before this generator finishes."""
+    The whole source runs in ONE pump task that feeds a queue. One task matters: the agent runner
+    holds an `asyncio.timeout` across its yields, and that timeout cancels the task that entered
+    it, so the source must not hop between tasks. On cancellation (client disconnect) the pump is
+    cancelled and awaited first, so the source's own cleanup (marking the run 'cancelled') has run
+    before this generator finishes."""
+    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue(maxsize=1)
     it = source.__aiter__()
-    pending: asyncio.Future | None = None
+
+    async def pump() -> None:
+        try:
+            async for item in it:
+                await queue.put(("item", item))
+            await queue.put(("end", None))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            await queue.put(("error", exc))
+        finally:
+            aclose = getattr(it, "aclose", None)
+            if aclose is not None:
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await aclose()
+
+    task = asyncio.ensure_future(pump())
     try:
         while True:
-            if pending is None:
-                pending = asyncio.ensure_future(anext(it))
-            done, _ = await asyncio.wait({pending}, timeout=interval)
-            if not done:
+            try:
+                kind, value = await asyncio.wait_for(queue.get(), timeout=interval)
+            except TimeoutError:
                 yield PING_FRAME
                 continue
-            fut, pending = pending, None
-            try:
-                item = fut.result()
-            except StopAsyncIteration:
+            if kind == "end":
                 return
-            yield item
+            if kind == "error":
+                raise value  # type: ignore[misc]
+            yield value  # type: ignore[misc]
     finally:
-        if pending is not None:
-            pending.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await pending
-        aclose = getattr(it, "aclose", None)
-        if aclose is not None:
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await aclose()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
