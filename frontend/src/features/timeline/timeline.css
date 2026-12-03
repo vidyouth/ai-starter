@@ -1,0 +1,140 @@
+/*
+ * SFC agent timeline geometry (DESIGN 4.5, reference: design/preview.html).
+ * Rails, boxes and bars are drawn here; typography uses Tailwind utilities in the TSX.
+ */
+.sfc {
+  --sfc-accent: var(--color-agent);
+  --sfc-accent-60: color-mix(in srgb, var(--color-agent) 60%, transparent);
+  --sfc-wash: var(--color-agent-wash);
+  --sfc-dash: repeating-linear-gradient(to bottom, var(--color-control) 0 3px, transparent 3px 6px);
+}
+
+.sfc-cols {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 88px;
+  column-gap: 8px;
+}
+
+.sfc-row { position: relative; min-height: 22px; }
+.sfc-rl { position: relative; }
+.sfc-tc { min-width: 0; padding: 5px 0 7px; }
+
+/* Trace column: shared axis with quarter gridlines. Hidden below 640 px (DESIGN 4.5). */
+.sfc-trace {
+  position: relative;
+  background-image: linear-gradient(to right, var(--color-edge) 1px, transparent 1px);
+  background-size: 25% 100%;
+  border-right: 1px solid var(--color-edge);
+}
+
+/* ---- rails: dashed when unlit, `accent` travels down when lit ---- */
+.sfc-rail {
+  position: absolute; top: 0; bottom: 0; left: 9px; width: 2px;
+  background: var(--sfc-dash); opacity: 0.7;
+}
+.sfc-rail[data-branch="b"] { left: 23px; }
+.sfc-rail::after {
+  content: ""; position: absolute; inset: 0;
+  background: var(--sfc-accent);
+  transform: scaleY(0); transform-origin: top;
+}
+.sfc-rail[data-lit="true"] { opacity: 1; }
+.sfc-rail[data-lit="true"]::after {
+  transform: scaleY(1);
+  animation: sfc-travel var(--duration-rail) var(--ease-rail) both;
+}
+.sfc-rail[data-half="true"]::after { bottom: auto; height: 14px; }
+.sfc-rail[data-start="true"] { top: 14px; }
+.sfc-rail[data-end="true"] { bottom: auto; height: 14px; }
+.sfc-rail[data-jump="true"]::after {
+  background: repeating-linear-gradient(to bottom, var(--color-danger) 0 3px, transparent 3px 6px);
+}
+@keyframes sfc-travel { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* ---- step square ---- */
+.sfc-box {
+  position: absolute; top: 9px; left: 5px; width: 10px; height: 10px; z-index: 1;
+  background: var(--color-well); border: 1.5px solid var(--color-control);
+  overflow: hidden;
+  transition: background var(--duration-state) var(--ease-state),
+    border-color var(--duration-state) var(--ease-state),
+    box-shadow var(--duration-state) var(--ease-state);
+}
+.sfc-box[data-branch="b"] { left: 19px; }
+.sfc-box[data-initial="true"] { outline: 1px solid var(--color-control); outline-offset: 2px; overflow: visible; }
+.sfc-row[data-state="active"] .sfc-box {
+  background: var(--sfc-accent); border-color: var(--sfc-accent); box-shadow: 0 0 0 3px var(--sfc-wash);
+}
+.sfc-row[data-state="done"] .sfc-box { background: var(--sfc-accent-60); border-color: transparent; }
+.sfc-row[data-state="done"] .sfc-box[data-initial="true"],
+.sfc-row[data-state="active"] .sfc-box[data-initial="true"] { outline-color: var(--sfc-accent-60); }
+.sfc-row[data-state="failed"] .sfc-box { background: var(--color-danger); border-color: var(--color-danger); }
+/* failed: a 1 px cut through the square, so state is not colour alone */
+.sfc-row[data-state="failed"] .sfc-box::after {
+  content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 1px; margin-top: -0.5px;
+  background: var(--color-well); transform: rotate(-35deg);
+}
+
+/* ---- step text ---- */
+.sfc-name { color: var(--color-ink-muted); }
+.sfc-row[data-state="active"] .sfc-name,
+.sfc-row[data-state="done"] .sfc-name,
+.sfc-row[data-state="failed"] .sfc-name { color: var(--color-ink); }
+.sfc-row[data-state="pending"] .sfc-detail { visibility: hidden; }
+.sfc-row[data-state="failed"] .sfc-detail[data-bad="true"] { color: var(--color-danger); }
+
+/* ---- trace bars ---- */
+.sfc-bar {
+  position: absolute; top: 11px; height: 4px; min-width: 2px; border-radius: 1px;
+  background: var(--sfc-accent-60);
+  transition: width 250ms linear;
+}
+.sfc-row[data-state="active"] .sfc-bar { background: var(--sfc-accent); }
+.sfc-row[data-state="failed"] .sfc-bar { background: var(--color-danger); }
+
+/* ---- transitions: 12 px bar across the rail + condition text ---- */
+.sfc-tr .sfc-rl::before {
+  content: ""; position: absolute; left: 4px; width: 12px; height: 2px; top: 50%; margin-top: -1px;
+  background: var(--color-control); z-index: 1;
+  transition: background var(--duration-state) var(--ease-state);
+}
+.sfc-tr[data-on="true"] .sfc-rl::before { background: var(--color-ink-2); }
+.sfc-tr[data-tone="bad"][data-on="true"] .sfc-rl::before { background: var(--color-danger); }
+.sfc-tr .sfc-tc {
+  display: flex; align-items: center; gap: 6px; padding: 3px 0;
+  color: var(--color-ink-muted);
+}
+.sfc-tr[data-on="true"] .sfc-tc { color: var(--color-ink-2); }
+.sfc-tr[data-tone="bad"][data-on="true"] .sfc-tc { color: var(--color-danger); }
+
+/* ---- parallel branch: double horizontal line opens and closes the second rail ---- */
+.sfc-par { min-height: 8px; }
+.sfc-par .sfc-rl::before, .sfc-par .sfc-rl::after {
+  content: ""; position: absolute; left: 3px; width: 28px; height: 1.5px;
+  background: var(--color-control);
+  transition: background var(--duration-state) var(--ease-state);
+}
+.sfc-par .sfc-rl::before { top: 2px; }
+.sfc-par .sfc-rl::after { top: 5.5px; }
+.sfc-par[data-on="true"] .sfc-rl::before, .sfc-par[data-on="true"] .sfc-rl::after { background: var(--sfc-accent-60); }
+
+/* ---- iteration divider ---- */
+.sfc-iter .sfc-tc {
+  display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--color-ink-muted);
+}
+.sfc-iter .sfc-tc::after { content: ""; flex: 1; height: 1px; background: var(--color-edge); }
+
+/* ---- narrow viewport: copilot is a full-width sheet, trace column hidden ---- */
+@media (max-width: 639px) {
+  .sfc-cols { grid-template-columns: 32px minmax(0, 1fr); }
+  .sfc-trace, .sfc-axis { display: none; }
+}
+
+/* ---- reduced motion: no travel, no width growth, no colour fades ---- */
+@media (prefers-reduced-motion: reduce) {
+  .sfc, .sfc *, .sfc *::before, .sfc *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

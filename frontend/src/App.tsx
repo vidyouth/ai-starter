@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/shell/app-shell'
 import Dashboard from '@/pages/Dashboard'
@@ -6,9 +7,15 @@ import Evals from '@/pages/Evals'
 import NotFound from '@/pages/NotFound'
 import Runs from '@/pages/Runs'
 
+// TODO(stub): dev-only timeline fixtures (T50), remove before M2 verify. Tree-shaken from production builds.
+const DevTimeline = import.meta.env.DEV ? lazy(() => import('@/pages/DevTimeline')) : null
+
 function App() {
   return (
     <Routes>
+      {DevTimeline && (
+        <Route path="dev/timeline" element={<Suspense fallback={null}><DevTimeline /></Suspense>} />
+      )}
       <Route element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="documents" element={<Documents />} />
