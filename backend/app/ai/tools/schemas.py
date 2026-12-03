@@ -1,5 +1,6 @@
 """Tool arg/result models shared with the API contract (docs/API.md section 9)."""
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -42,3 +43,51 @@ class QueryRecordsResult(BaseModel):
     row_count: int
     truncated: bool
     id_column: str | None
+
+
+StatOp = Literal[
+    "count",
+    "sum",
+    "mean",
+    "median",
+    "min",
+    "max",
+    "p90",
+    "share",
+    "rate_per_day",
+    "trend",
+    "delta_pct",
+]
+
+
+class ComputeStatsArgs(BaseModel):
+    dataset: str  # step id of a query_records step
+    op: StatOp
+    column: str | None = None
+    group_by: str | None = None
+    time_column: str | None = None
+    top_n: int | None = Field(default=None, ge=1, le=20)
+    window_days: int | None = Field(default=None, ge=1, le=90)
+
+
+class StatGroup(BaseModel):
+    key: str
+    value: float
+    n: int
+
+
+class StatRef(BaseModel):
+    ref: str  # "K1"
+    op: StatOp
+    dataset: str
+    column: str | None
+    group_by: str | None
+    value: float | None
+    groups: list[StatGroup] | None
+    n: int
+    unit: str | None
+    description: str
+
+
+class ComputeStatsResult(StatRef):
+    pass
