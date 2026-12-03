@@ -58,17 +58,24 @@
 
 ## Morning summary
 
-**Done (2 of 47 tasks in scope):** T08 backend skeleton, T15 design tokens and base setup. Both verified by me (ruff, pytest 4 passed, tsc, lint, build, live /health).
+**Target M2 reached; tags created: `demo-safe-l0`, `demo-safe-l1`, `demo-safe-l2`.** T08-T54 all done (47 tasks incl. the two attended-night tasks from the first run). Final gates: backend `ruff` clean, `pytest` 464 passed / 10 skipped (db-marked tests need DATABASE_URL_TEST), domain isolation test green; frontend `tsc`, `lint` clean, 113 vitest. Live QA (real DB, real Gemini) was run on `gemini-3.5-flash-lite` because the default main model `gemini-3.8-flash` returned 503s/timeouts.
 
-**Why it stopped early:** `.claude/night-shift.json` flipped to `"enabled": false` (pretty-printed, so likely written by a script, not by me) while T08 and T15 were still running. I treated that as the stop signal, dispatched nothing further, finished and committed the two in-flight tasks, and left the flag change uncommitted. Earlier, the stop hook also proposed T13, which is not ready (it depends on T09 and T11).
+**Blocked / needs you (nothing marked [!]):**
+- Stray processes whose kill was denied: dev server on :8140 (T10 agent), Vite on :5173 PID 20752, dev server on :8250 PID 12808 (T37 agent). Stop them yourself. Port 8000 stale processes (PIDs 22404, 28808) from the first run too.
+- Files I did not delete (deleting needs your OK): `frontend/src/App.css`, `frontend/src/assets/{hero.png,react.svg,vite.svg}`, `frontend/src/pages/TokenSmoke.tsx` (unused), `docs/screens/t31-after-delete-1440.png`, dev route page `frontend/src/pages/DevTimeline.tsx` (DEV-only, absent from production build, marked TODO(stub)).
+- Docs to update (I never edit API.md/ARCHITECTURE.md at night): API.md gaps resolved conservatively in code: RunSummary.status needs `running`; `forbidden_option` is a stream error (run_start, error, done); `GET /api/runs` supports limit 1..100 and source=chat|eval; no HTTP status for `no_extractable_text`; node_end(refuse) is emitted after final on the refusal path; direct/rag final field conventions (iterations 0/1, refused confidence {0, low}); `vocabulary.document_plural`; ParamSpec enum/date; ARCHITECTURE line ~283 still shows retrieval thresholds 0.55/0.78 (now 0.62/0.75, ADR-20).
+- T32 (you skim the manuals) and T64 (check Gemini/Anthropic quota) are still waiting on you.
+- `ANTHROPIC_API_KEY` not set: the Anthropic provider was only tested against a fake transport.
 
-**Blocked / needs you:**
-- Unused Vite template files left on disk (deleting files needs your OK): `frontend/src/App.css`, `frontend/src/assets/{hero.png,react.svg,vite.svg}`.
-- Port 8000 is held by two stale processes (PIDs 22404, 28808); kill them before running the dev server there.
-- API.md HealthResponse cannot express "db unknown"; the stub uses ok=false with error="unknown" until T09. Not blocking.
+**Known problems to fix next (priority order):**
+1. Leaked critic text in a final answer ('R:INC-1093 is missing from evidence; ...') after 2 replans: the drafter echoes critic feedback and the critic passed it. Real quality bug on the demo path.
+2. Default model `gemini-3.8-flash` is flaky and there is no fallback to the cheap tier: pin a verified model in `backend/.env` (I did not read it) or add a fallback.
+3. Fault-injection demo: use the single-number question ('total downtime in minutes for CAP-301, last 30 days') for the wrong-number catch. On the core question the drafter may skip K1 (caught in 1 of 3 live runs; never leaked a wrong number). The injector now picks a value the critic cannot confuse with derived evidence (e.g. 925 -> 2127.5).
+4. Reviewer items still open: evidence text unescaped in prompts (forged `</evidence>` / `[S2]`), `[S#]` markers kept in chat history, ingestion not durable across reload, concurrent duplicate upload gives 500, catch-all 500 has no CORS headers, `/api/refs` QueryCanceled/KeyError -> 500, gate lets off-topic questions through when a records query returns rows, critic does not check record identifiers (INC-1006 vs chip INC-1106).
+5. Dashboard shows 'No data yet' (M3 task: dashboard data source / KPI backfill; seed leaves kpi_snapshots alone, M3 backfill must clear it).
+6. Pin the seed anchor before the demo (`seed --reset --anchor ...`); the default anchor changes the incidents md5 hourly. Numbers in `docs/DEMO_NUMBERS.md` (CAP-301 = 39.7 % of line-3 downtime, 3 open incidents).
+7. One leftover `agent_runs` row from the T54 core-question run is still in the DB (harmless).
 
-**Tags created:** none.
+**Setup change made on your request:** Supabase MCP set to `read_only=true` in `.mcp.json` and the cleanup rule added to CLAUDE.md (commit efae4f9); it takes effect after the MCP reconnects. All test-data cleanup this shift went through psycopg scripts or the app API, never the MCP.
 
-**Do first:** check why the flag went false (`git diff .claude/night-shift.json`, stop hook `~/.claude/hooks/stop_gate.py`), then re-arm.
-
-**Next command:** `/night-shift M2` (or `/build T09 T10 T11 T17`). Ready now: T09, T10, T11, T17, T21, T22, T38 (T16 after T15 is already unblocked).
+**Suggested next command:** review the docs/API.md gaps, then `/night-shift M3` (or `/build T55`... see TODO.md M3: live dashboard, then M4 evals and replay, MZ hardening). Fix item 1 first (leaked critic text) since evals and the demo hit it.
