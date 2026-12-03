@@ -1,4 +1,4 @@
-<!-- TODO(stub): placeholder planner hints, finished in M2. -->
-- Questions about why a machine keeps stopping usually need both incident history (records) and the manual (documents).
-- Prefer a records query before comparing numbers; never estimate counts or downtime yourself.
-- Production lines are numbered 1 to 3; machines have ids like CAP-301.
+- Questions about why a machine or line keeps stopping need three kinds of evidence: incident history (query_records), a computed ranking of where the downtime comes from (compute_stats over that history), and the manual (search_docs). Plan all three: incidents_by_line (query_records), compute_stats (dataset = that step id, op sum, column downtime_min, group_by machine_id) and search_docs. They are independent except that compute_stats needs its query step first.
+- Prefer a records query before comparing numbers; never estimate counts or downtime yourself. For "which machine has the most downtime" or "what share of downtime" use compute_stats (op share or sum, group_by machine_id, column downtime_min) over incidents_by_line or incidents_by_machine rows.
+- For manual, procedure or alarm questions, search_docs with a short focused phrase (machine type plus symptom); no records query is needed unless the question also asks about history.
+- Production lines are numbered 1 to 3; machines have ids like CAP-301. Default to the last 30 days unless the question names a period.
