@@ -15,6 +15,7 @@ from app.agent.nodes.draft import (
     build_messages,
     check_options,
     draft_node,
+    inject_fault,
 )
 from app.agent.nodes.plan import PlanDeps, plan_node
 from app.agent.state import AgentState, Evidence, initial_state
@@ -274,6 +275,43 @@ async def test_fault_injection_corrupts_first_group_of_a_grouped_stat(domain):
     [notice] = events.of(NoticeEvent)
     assert notice["code"] == "fault_injected"
     assert state["evidence"].stats["K1"].groups[0].value == 100.0  # real evidence untouched
+
+
+async def test_fault_value_is_not_masked_by_a_derived_evidence_number(domain):
+    """Live regression: 925 * 1.5 = 1387.5 was within 1 % of 23 * 60 (a minutes cell), so the
+    critic verified the injected value. The injector must pick a value the critic can reject."""
+    from decimal import Decimal
+
+    from app.agent.critic.numbers import build_pool, is_match
+
+    state = make_state()
+    state["options"] = ChatOptions(fault_injection=True)
+    k1 = state["evidence"].stats["K1"]
+    k1.value = None
+    k1.column = "downtime_min"
+    k1.unit = "min"
+    k1.groups = [StatGroup(key="asset-a", value=925.0, n=17)]
+    state["evidence"].add_dataset(
+        QueryRecordsResult(
+            dataset="q2",
+            query_name="events",
+            columns=["id", "downtime_min"],
+            rows=[{"id": "E-1", "downtime_min": 23.0}],
+            row_count=1,
+            truncated=False,
+            id_column="id",
+        )
+    )
+    faulty, change = inject_fault(state["evidence"], state["question"])
+    assert change is not None
+    real, shown = change
+    pool = build_pool(state["evidence"], state["question"])
+    assert not any(
+        is_match(Decimal(str(shown)), k, e.value, hedged=True)
+        for k in (0, 1, 2)
+        for e in pool.numbers
+    )
+    assert shown != real
 
 
 async def test_no_injection_when_option_off(domain):
