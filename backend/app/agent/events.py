@@ -1,11 +1,12 @@
-"""SSE event payloads (API.md section 2). Events used by mode=direct and mode=rag exist so far;
-the rest (node_start, plan, critic, ...) land with the graph in L2."""
+"""SSE event payloads (API.md sections 2 and 4), one model per event name (see EVENT_MODELS)."""
 
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
+from app.agent.state import CriticReport
 from app.ai.base import Usage
+from app.ai.tools.schemas import Plan
 from app.api.schemas import ChatMode, LlmProvider
 
 StreamErrorCode = Literal[
@@ -36,6 +37,28 @@ class RunStartEvent(SseEnvelope):
     fault_injection: bool = False
 
 
+NodeName = Literal["plan", "tools", "gate", "draft", "critic", "respond", "refuse"]
+
+
+class NodeStartEvent(SseEnvelope):
+    event: ClassVar[str] = "node_start"
+    node: NodeName
+    iteration: int
+
+
+class NodeEndEvent(SseEnvelope):
+    event: ClassVar[str] = "node_end"
+    node: NodeName
+    iteration: int
+    duration_ms: int
+
+
+class PlanEvent(SseEnvelope):
+    event: ClassVar[str] = "plan"
+    iteration: int
+    plan: Plan
+
+
 class ToolCallEvent(SseEnvelope):
     event: ClassVar[str] = "tool_call"
     iteration: int
@@ -61,6 +84,24 @@ class TokenEvent(SseEnvelope):
     event: ClassVar[str] = "token"
     text: str
     draft_version: int = 1
+
+
+class DraftResetEvent(SseEnvelope):
+    event: ClassVar[str] = "draft_reset"
+    draft_version: int  # the new version number
+    reason: str
+
+
+class CriticEvent(SseEnvelope):
+    event: ClassVar[str] = "critic"
+    report: CriticReport
+
+
+class NoticeEvent(SseEnvelope):
+    event: ClassVar[str] = "notice"
+    level: Literal["info", "warning"]
+    code: Literal["replay_fallback", "cache_hit", "fault_injected", "give_up"]
+    message: str
 
 
 class FinalEvent(SseEnvelope):
@@ -91,3 +132,23 @@ class ErrorEvent(SseEnvelope):
 class DoneEvent(SseEnvelope):
     event: ClassVar[str] = "done"
     status: Literal["ok", "error", "cancelled"]
+
+
+EVENT_MODELS: dict[str, type[SseEnvelope]] = {
+    m.event: m
+    for m in (
+        RunStartEvent,
+        NodeStartEvent,
+        NodeEndEvent,
+        PlanEvent,
+        ToolCallEvent,
+        ToolResultEvent,
+        TokenEvent,
+        DraftResetEvent,
+        CriticEvent,
+        NoticeEvent,
+        FinalEvent,
+        ErrorEvent,
+        DoneEvent,
+    )
+}

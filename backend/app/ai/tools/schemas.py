@@ -1,9 +1,9 @@
 """Tool arg/result models shared with the API contract (docs/API.md section 9)."""
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class SearchDocsArgs(BaseModel):
@@ -91,3 +91,44 @@ class StatRef(BaseModel):
 
 class ComputeStatsResult(StatRef):
     pass
+
+
+# ---------- plan (API.md section 2: Plan / PlanStep) ----------
+ToolName = Literal["search_docs", "query_records", "compute_stats"]
+ToolArgs = SearchDocsArgs | QueryRecordsArgs | ComputeStatsArgs
+ARGS_MODELS: dict[str, type[BaseModel]] = {
+    "search_docs": SearchDocsArgs,
+    "query_records": QueryRecordsArgs,
+    "compute_stats": ComputeStatsArgs,
+}
+MAX_PLAN_STEPS = 6
+StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,15}$")]
+
+
+class PlanStep(BaseModel):
+    id: StepId
+    tool: ToolName
+    args: ToolArgs
+    depends_on: list[StepId] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _args_by_tool(cls, data: Any) -> Any:
+        """Discriminate `args` on `tool` (a plain union would guess from the fields present)."""
+        if isinstance(data, dict) and isinstance(data.get("args"), dict):
+            model = ARGS_MODELS.get(data.get("tool", ""))
+            if model is not None:
+                data = {**data, "args": model.model_validate(data["args"])}
+        return data
+
+    @model_validator(mode="after")
+    def _args_match_tool(self) -> "PlanStep":
+        if not isinstance(self.args, ARGS_MODELS[self.tool]):
+            raise ValueError(f"args do not match tool {self.tool}")
+        return self
+
+
+class Plan(BaseModel):
+    action: Literal["execute", "redraft"]
+    steps: list[PlanStep] = Field(default_factory=list, max_length=MAX_PLAN_STEPS)
+    rationale: str
