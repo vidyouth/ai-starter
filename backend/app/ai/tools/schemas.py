@@ -27,3 +27,18 @@ class SearchDocsResult(BaseModel):
     chunks: list[RetrievedChunk]
     max_similarity: float | None
     dropped_below_threshold: int
+
+
+class QueryRecordsArgs(BaseModel):
+    query_name: str
+    params: dict[str, str | int | float | bool] = Field(default_factory=dict)
+
+
+class QueryRecordsResult(BaseModel):
+    dataset: str  # plan step id; "api" for the REST endpoint
+    query_name: str
+    columns: list[str]
+    rows: list[dict[str, str | int | float | bool | None]]
+    row_count: int
+    truncated: bool
+    id_column: str | None

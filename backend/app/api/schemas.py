@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 LlmProvider = Literal["gemini", "anthropic", "openai"]
 ChatMode = Literal["direct", "rag", "agent"]
@@ -171,3 +171,31 @@ class ChunkOut(BaseModel):
 class ChunkList(BaseModel):
     items: list[ChunkOut]
     total: int
+
+
+JsonScalar = str | int | float | bool | None
+
+
+class ParamSpec(BaseModel):
+    name: str
+    type: Literal["int", "float", "str", "bool", "date"]
+    required: bool
+    default: JsonScalar
+    min: float | None
+    max: float | None
+    enum: list[JsonScalar] | None
+    description: str | None
+
+
+class RecordQueryInfo(BaseModel):
+    name: str
+    description: str
+    agent: bool
+    params: list[ParamSpec]
+    returns: list[str]
+
+
+class RecordQueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # as_of (or anything else) beside params -> 422
+
+    params: dict[str, str | int | float | bool] = Field(default_factory=dict)

@@ -5,7 +5,7 @@ Generic: it only knows the shape of a pack. Probe parameters are bound as typed 
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import psycopg
 from psycopg_pool import AsyncConnectionPool
@@ -14,7 +14,13 @@ from app.domain.models import DomainPack, ParamSpec, QuerySpec
 
 FLOAT8_OID = 701
 TEXT_OID = 25
-_DEFAULTS: dict[str, int | float | str | bool] = {"int": 1, "float": 1.0, "str": "x", "bool": False}
+_DEFAULTS: dict[str, int | float | str | bool | date] = {
+    "int": 1,
+    "float": 1.0,
+    "str": "x",
+    "bool": False,
+    "date": date(2026, 1, 1),
+}
 
 
 @dataclass(frozen=True)
@@ -23,10 +29,12 @@ class QueryProbe:
     kpi_rows: int | None  # row count of a real execution, only for KPI queries
 
 
-def probe_value(spec: ParamSpec) -> int | float | str | bool:
-    """A valid value for a declared param: its default, else its min, else a typed constant."""
-    if spec.default is not None:
-        return spec.default
+def probe_value(spec: ParamSpec) -> int | float | str | bool | date:
+    """A valid value for a declared param: default, else first enum value, else min, else a
+    typed constant."""
+    chosen = spec.default if spec.default is not None else (spec.enum or [None])[0]
+    if chosen is not None:
+        return date.fromisoformat(str(chosen)) if spec.type == "date" else chosen
     if spec.min is not None:
         return int(spec.min) if spec.type == "int" else spec.min
     return _DEFAULTS[spec.type]

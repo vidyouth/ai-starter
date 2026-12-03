@@ -4,6 +4,7 @@ Generic by design: no domain vocabulary lives here, only the shape of a pack.
 """
 
 import re
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -58,12 +59,49 @@ class AgentConfig(Strict):
 
 
 class ParamSpec(Strict):
-    type: Literal["int", "float", "str", "bool"]
+    type: Literal["int", "float", "str", "bool", "date"]
     min: float | None = None
     max: float | None = None
     default: int | float | str | bool | None = None
     required: bool = False
     description: str | None = None
+    enum: list[int | float | str | bool] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "ParamSpec":
+        if (self.min is not None or self.max is not None) and self.type not in ("int", "float"):
+            raise ValueError("min/max only apply to int and float params")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError("min must be <= max")
+        values = list(self.enum or [])
+        if self.default is not None:
+            values.append(self.default)
+        for v in values:
+            if not value_matches_type(v, self.type):
+                raise ValueError(f"value {v!r} does not match param type {self.type}")
+        if self.enum is not None and self.default is not None and self.default not in self.enum:
+            raise ValueError("default must be one of enum")
+        return self
+
+
+def value_matches_type(v: object, type_: str) -> bool:
+    """Strict type check (bool is not an int; dates are ISO yyyy-mm-dd strings)."""
+    if type_ == "bool":
+        return isinstance(v, bool)
+    if isinstance(v, bool):
+        return False
+    if type_ == "int":
+        return isinstance(v, int)
+    if type_ == "float":
+        return isinstance(v, int | float)
+    if type_ == "str":
+        return isinstance(v, str)
+    if type_ == "date":
+        try:
+            return isinstance(v, str) and date.fromisoformat(v) is not None
+        except ValueError:
+            return False
+    return False
 
 
 class QuerySpec(Strict):
