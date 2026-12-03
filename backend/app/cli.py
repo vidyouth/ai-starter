@@ -122,6 +122,38 @@ async def ingest(paths: list[str]) -> int:
     return 1 if failures else 0
 
 
+async def seed_command(domain_id: str, reset: bool, anchor_raw: str | None, skip_docs: bool) -> int:
+    """Seed the pack's domain tables (optionally after --reset), then ingest its manuals."""
+    from app.db.pool import create_pool
+    from app.domain.seed import default_anchor, parse_anchor, run_seed
+
+    try:
+        loaded = load_domain(domain_id)
+        anchor = parse_anchor(anchor_raw) if anchor_raw else default_anchor()
+    except DomainError as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        return 1
+    pool = create_pool(get_settings().database_url)
+    if pool is None:
+        print("FAIL: DATABASE_URL not set", file=sys.stderr)
+        return 1
+    try:
+        await pool.open(wait=True, timeout=10)
+        report = await run_seed(pool, loaded, reset=reset, anchor=anchor)
+    except DomainError as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # class name only: driver messages can echo the connection string
+        print(f"FAIL: seed rolled back ({type(e).__name__}: {str(e)[:200]})", file=sys.stderr)
+        return 1
+    finally:
+        await pool.close()
+    print(report.render())
+    if skip_docs:
+        return 0
+    return await ingest([str(f) for f in domain_doc_files(domain_id)])
+
+
 def _percentile(values: list[float], q: float) -> float:
     s = sorted(values)
     pos = q * (len(s) - 1)
@@ -236,6 +268,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="ID",
         help="ingest domain/<ID>/docs/ (ID defaults to the DOMAIN setting)",
     )
+    sd = sub.add_parser("seed", help="seed the pack's domain data and ingest its manuals")
+    sd.add_argument("--domain", default=None, help="pack id (default: DOMAIN setting)")
+    sd.add_argument("--reset", action="store_true", help="delete domain tables (not docs)")
+    sd.add_argument("--anchor", default=None, help="fixed 'now', ISO-8601 (default: hour)")
+    sd.add_argument("--skip-docs", action="store_true", help="do not ingest the manuals")
     cr = sub.add_parser(
         "calibrate-retrieval", help="measure similarity distribution, set thresholds"
     )
@@ -257,6 +294,14 @@ def main(argv: list[str] | None = None) -> int:
         if not paths:
             parser.error("ingest needs paths or --domain")
         return asyncio.run(ingest(paths))
+    if args.command == "seed":
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        return asyncio.run(
+            seed_command(
+                args.domain or get_settings().domain, args.reset, args.anchor, args.skip_docs
+            )
+        )
     if args.command == "calibrate-retrieval":
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
