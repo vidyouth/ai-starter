@@ -1,3 +1,5 @@
+import asyncio
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,6 +12,9 @@ from app.config import get_settings
 from app.db.pool import create_pool
 from app.domain.loader import load_domain
 from app.logging_config import setup_logging
+
+if sys.platform == "win32":  # psycopg async cannot run on the ProactorEventLoop
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 @asynccontextmanager
