@@ -12,7 +12,7 @@
     },
     "supabase": {
       "type": "http",
-      "url": "https://mcp.supabase.com/mcp?project_ref=dfcoltjwhzvrsmlarfxu&features=database,docs,development,debugging"
+      "url": "https://mcp.supabase.com/mcp?project_ref=dfcoltjwhzvrsmlarfxu&features=database,docs,development,debugging&read_only=true"
     }
   }
 }

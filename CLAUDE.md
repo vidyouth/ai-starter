@@ -25,3 +25,4 @@ Git tags `demo-safe-*` mark versions that demo correctly. Never break the latest
 - Domain must stay swappable: domain-specific things live only in seed data, prompts and a domain config file, never in core code.
 - `backend/.env` and `frontend/.env` exist and are human-owned: never read or print them; keep the `.env.example` files in sync.
 - LLM never writes raw SQL: `query_records` uses parameterized, allow-listed queries only.
+- Test data cleanup never goes through the Supabase MCP; use pytest fixtures or a Python script with the app's DB pool (psycopg). The MCP is read-only.
