@@ -53,7 +53,7 @@ describe('AgentTimeline', () => {
     const critic = steps(container).filter((s) => s.textContent?.startsWith('Check numbers'))
     expect(critic.map((c) => c.dataset.state)).toEqual(['failed', 'done'])
     expect(critic[0].textContent).toContain('62.6%')
-    expect(critic[0].textContent).toContain('K1 41.7%')
+    expect(critic[0].textContent).toContain('K1 41.7')
     expect(screen.getByText(/Back to Plan/)).toBeTruthy()
     expect(container.querySelector('.sfc-rail[data-jump="true"]')).toBeTruthy()
     expect(screen.getByText('Iteration 2')).toBeTruthy()

@@ -296,7 +296,7 @@ function StepDetail({
               <X aria-hidden className="inline size-3 align-[-1px]" />
               <span className="sr-only"> not in the evidence,</span>{' '}
               {m.closest_value !== null && m.closest_ref
-                ? <>closest <Mono>{m.closest_ref} {m.closest_value}%</Mono></>
+                ? <>closest <Mono>{m.closest_ref} {m.closest_value}</Mono></>
                 : 'no close match'}
             </p>
           ))}
