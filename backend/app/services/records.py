@@ -4,11 +4,13 @@ Shared by POST /api/records/{name} and the agent tool. The caller never supplies
 query name from the domain pack and params validated against its ParamSpec.
 """
 
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Protocol
 
 from app.ai.tools.schemas import QueryRecordsResult
+from app.api.schemas import RecordDetail
 from app.domain.models import DomainPack, QuerySpec
 from app.domain.params import ParamError, validate_params
 
@@ -74,4 +76,34 @@ async def run_query(
         row_count=len(rows),
         truncated=truncated,
         id_column=spec.id_column,
+    )
+
+
+class RefNotFound(Exception):
+    pass
+
+
+# Defence in depth before any pattern runs: short, plain id characters only.
+_REF_CHARS = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+_REF_PREFIX = "R:"
+
+
+async def resolve_ref(runner: ReadOnlyRunner, pack: DomainPack, ref_id: str) -> RecordDetail:
+    """Resolve a bare record id (optional 'R:' prefix) via entities[].id_pattern, then run the
+    matching entity's detail_query with the id bound as a parameter."""
+    bare = ref_id.removeprefix(_REF_PREFIX)
+    if not _REF_CHARS.fullmatch(bare):
+        raise RefNotFound(ref_id)
+    entity = next((e for e in pack.entities if re.fullmatch(e.id_pattern, bare)), None)
+    if entity is None:
+        raise RefNotFound(ref_id)
+    result = await run_query(runner, pack, entity.detail_query, {"id": bare}, dataset="ref")
+    if not result.rows:
+        raise RefNotFound(ref_id)
+    row = result.rows[0]
+    return RecordDetail(
+        ref=f"{_REF_PREFIX}{bare}",
+        entity=entity.name,
+        label=entity.label_template.format_map(row),
+        fields=row,
     )

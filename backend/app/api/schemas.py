@@ -199,3 +199,10 @@ class RecordQueryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")  # as_of (or anything else) beside params -> 422
 
     params: dict[str, str | int | float | bool] = Field(default_factory=dict)
+
+
+class RecordDetail(BaseModel):
+    ref: str
+    entity: str
+    label: str
+    fields: dict[str, JsonScalar]
