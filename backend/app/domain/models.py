@@ -9,6 +9,13 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _PLACEHOLDER = re.compile(r"%\((\w+)\)s")
+# Defence in depth next to the READ ONLY transaction: a CTE can hide DML behind `with`.
+_FORBIDDEN_SQL = re.compile(
+    r"\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|merge|call|do|"
+    r"set|execute|lock|vacuum|refresh|pg_sleep)\b|--|/\*",
+    re.IGNORECASE,
+)
+_TEMPLATE_FIELD = re.compile(r"\{(\w+)\}")
 RESERVED_PARAMS = frozenset({"as_of"})  # injected by the core, never settable by the LLM
 
 Accent = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -64,7 +71,7 @@ class QuerySpec(Strict):
     agent: bool = False
     description: str | None = None
     params: dict[str, ParamSpec] = Field(default_factory=dict)
-    returns: list[str] | None = None
+    returns: list[str] = Field(min_length=1)
     id_column: str | None = None
 
     @field_validator("sql")
@@ -75,11 +82,22 @@ class QuerySpec(Strict):
             raise ValueError("sql must start with select or with")
         if ";" in s:
             raise ValueError("sql must not contain ';'")
+        if (bad := _FORBIDDEN_SQL.search(v)) is not None:
+            raise ValueError(f"sql contains forbidden token {bad.group(0)!r}")
         return v
 
     @model_validator(mode="after")
     def _placeholders_declared(self) -> "QuerySpec":
+        if RESERVED_PARAMS & set(self.params):
+            raise ValueError("params must not declare reserved names (as_of is injected)")
         used = set(_PLACEHOLDER.findall(self.sql))
+        unused = set(self.params) - used
+        if unused:
+            raise ValueError(f"params declared but not used in sql: {sorted(unused)}")
+        if len(set(self.returns)) != len(self.returns):
+            raise ValueError("returns has duplicate columns")
+        if self.id_column is not None and self.id_column not in self.returns:
+            raise ValueError("id_column must be one of returns")
         unknown = used - set(self.params) - RESERVED_PARAMS
         if unknown:
             raise ValueError(f"sql uses undeclared placeholders: {sorted(unknown)}")
@@ -178,4 +196,41 @@ class DomainPack(Strict):
             bad = set(c.params) - set(self.queries[c.query].params)
             if bad:
                 raise ValueError(f"chart {c.key} passes undeclared params {sorted(bad)}")
+            q = self.queries[c.query]
+            missing_req = {
+                n for n, p in q.params.items() if p.required and p.default is None
+            } - set(c.params)
+            if missing_req:
+                raise ValueError(f"chart {c.key} lacks required params {sorted(missing_req)}")
+            cols = {c.x, *c.y} | ({c.series_by} if c.series_by else set())
+            if not cols <= set(q.returns):
+                raise ValueError(
+                    f"chart {c.key} uses columns not returned by {c.query}: "
+                    f"{sorted(cols - set(q.returns))}"
+                )
+        for k in self.kpis:
+            q = self.queries[k.query]
+            if q.returns not in (["value"], ["value", "label"]):
+                raise ValueError(
+                    f"kpi {k.key}: query {k.query} must return [value] or [value, label]"
+                )
+            if any(p.required and p.default is None for p in q.params.values()):
+                raise ValueError(f"kpi {k.key}: query {k.query} has required params")
+            if k.display == "label" and "label" not in q.returns:
+                raise ValueError(f"kpi {k.key}: display=label needs a label column")
+        for e in self.entities:
+            q = self.queries[e.detail_query]
+            if "id" not in q.params:
+                raise ValueError(f"entity {e.name}: detail query needs an 'id' param")
+            fields = set(_TEMPLATE_FIELD.findall(e.label_template))
+            if not fields <= set(q.returns):
+                raise ValueError(
+                    f"entity {e.name}: label_template uses fields not returned: "
+                    f"{sorted(fields - set(q.returns))}"
+                )
+        rt = self.realtime
+        if rt.feed and rt.feed.table not in rt.subscribe:
+            raise ValueError("realtime.feed.table must be listed in realtime.subscribe")
+        if set(rt.invalidate) - set(rt.subscribe):
+            raise ValueError("realtime.invalidate keys must be listed in realtime.subscribe")
         return self

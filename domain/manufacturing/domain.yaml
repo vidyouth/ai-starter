@@ -31,6 +31,7 @@ queries:
              i.started_at, i.resolved_at, i.downtime_min
       from incidents i join machines m on m.id = i.machine_id
       where m.line = %(line)s and i.started_at >= %(as_of)s - make_interval(days => %(days)s)
+        and i.started_at <= %(as_of)s
       order by i.started_at desc limit %(limit)s
     params:
       line: { type: int, min: 1, max: 9, required: true, description: "production line number" }
@@ -38,39 +39,88 @@ queries:
       limit: { type: int, min: 1, max: 200, default: 100 }
     returns: [id, machine_id, machine_type, failure_code, severity, status, started_at, resolved_at, downtime_min]
     id_column: id
-  incident_detail:
-    agent: false
-    sql: "select * from incidents where id = %(id)s"
+  incidents_by_machine:
+    agent: true
+    description: "Incidents on one machine (for example FIL-201) in the last N days, newest first."
+    sql: |
+      select i.id, i.machine_id, i.failure_code, i.severity, i.status,
+             i.started_at, i.resolved_at, i.downtime_min
+      from incidents i
+      where i.machine_id = %(machine_id)s
+        and i.started_at >= %(as_of)s - make_interval(days => %(days)s)
+        and i.started_at <= %(as_of)s
+      order by i.started_at desc limit %(limit)s
     params:
-      id: { type: str, required: true }
-  machine_detail:
-    agent: false
-    sql: "select * from machines where id = %(id)s"
+      machine_id: { type: str, required: true, description: "machine id such as CAP-301" }
+      days: { type: int, min: 1, max: 90, default: 30 }
+      limit: { type: int, min: 1, max: 200, default: 100 }
+    returns: [id, machine_id, failure_code, severity, status, started_at, resolved_at, downtime_min]
+    id_column: id
+  open_incidents:
+    agent: true
+    description: "Incidents that are open right now, most severe first."
+    sql: |
+      select i.id, i.machine_id, m.line, i.failure_code, i.severity, i.started_at, i.description
+      from incidents i join machines m on m.id = i.machine_id
+      where i.status = 'open' and i.started_at <= %(as_of)s
+      order by i.severity desc, i.started_at desc limit %(limit)s
     params:
-      id: { type: str, required: true }
-  kpi_open_events:
-    agent: false
-    sql: "select count(*)::float8 as value from incidents where status = 'open' and started_at <= %(as_of)s"
-  kpi_mttr_30d:
-    agent: false
-    sql: >
-      select coalesce(avg(downtime_min), 0)::float8 as value from incidents
-      where status = 'resolved' and started_at >= %(as_of)s - interval '30 days' and started_at <= %(as_of)s
-  kpi_top_failing:
-    agent: false
-    sql: >
-      select count(*)::float8 as value, machine_id as label from incidents
-      where started_at >= %(as_of)s - interval '7 days' and started_at <= %(as_of)s
-      group by machine_id order by value desc, machine_id limit 1
+      limit: { type: int, min: 1, max: 200, default: 50 }
+    returns: [id, machine_id, line, failure_code, severity, started_at, description]
+    id_column: id
+  last_incident_for_machine:
+    agent: true
+    description: "The most recent incident on one machine, with root cause and resolution."
+    sql: |
+      select i.id, i.machine_id, i.failure_code, i.severity, i.status, i.started_at,
+             i.resolved_at, i.downtime_min, i.description, i.root_cause, i.resolution
+      from incidents i
+      where i.machine_id = %(machine_id)s and i.started_at <= %(as_of)s
+      order by i.started_at desc limit 1
+    params:
+      machine_id: { type: str, required: true, description: "machine id such as FIL-201" }
+    returns: [id, machine_id, failure_code, severity, status, started_at, resolved_at, downtime_min, description, root_cause, resolution]
+    id_column: id
   downtime_by_machine:
-    agent: false
+    agent: true
+    description: "Total downtime minutes per machine over the last N days, highest first (top 10)."
     sql: >
       select machine_id, coalesce(sum(downtime_min), 0)::float8 as downtime_min from incidents
       where started_at >= %(as_of)s - make_interval(days => %(days)s) and started_at <= %(as_of)s
-      group by machine_id order by downtime_min desc limit 10
+      group by machine_id order by downtime_min desc, machine_id limit 10
     params:
       days: { type: int, min: 1, max: 90, default: 7 }
     returns: [machine_id, downtime_min]
+  downtime_share_by_machine:
+    agent: true
+    description: "Each machine's share (percent) of one line's downtime over the last N days."
+    sql: |
+      with d as (
+        select i.machine_id, coalesce(sum(i.downtime_min), 0)::float8 as downtime_min
+        from incidents i join machines m on m.id = i.machine_id
+        where m.line = %(line)s and i.started_at >= %(as_of)s - make_interval(days => %(days)s)
+          and i.started_at <= %(as_of)s
+        group by i.machine_id
+      )
+      select machine_id, downtime_min,
+             round((100 * downtime_min / nullif(sum(downtime_min) over (), 0))::numeric, 1)::float8 as share_pct
+      from d order by downtime_min desc, machine_id
+    params:
+      line: { type: int, min: 1, max: 9, required: true, description: "production line number" }
+      days: { type: int, min: 1, max: 90, default: 30 }
+    returns: [machine_id, downtime_min, share_pct]
+  mttr_by_line:
+    agent: true
+    description: "Mean time to repair (minutes, resolved incidents only) per production line over the last N days."
+    sql: >
+      select m.line, round(avg(i.downtime_min), 1)::float8 as mttr_min, count(*) as resolved_count
+      from incidents i join machines m on m.id = i.machine_id
+      where i.status = 'resolved' and i.started_at >= %(as_of)s - make_interval(days => %(days)s)
+        and i.started_at <= %(as_of)s
+      group by m.line order by m.line
+    params:
+      days: { type: int, min: 1, max: 90, default: 30 }
+    returns: [line, mttr_min, resolved_count]
   signal_series:
     agent: false
     sql: >
@@ -83,6 +133,42 @@ queries:
       signal: { type: str, required: true }
       hours: { type: int, min: 1, max: 168, default: 24 }
     returns: [ts, value]
+  incident_detail:
+    agent: false
+    sql: >
+      select id, machine_id, failure_code, severity, status, started_at, resolved_at, downtime_min,
+             description, root_cause, resolution, source
+      from incidents where id = %(id)s
+    params:
+      id: { type: str, required: true }
+    returns: [id, machine_id, failure_code, severity, status, started_at, resolved_at, downtime_min, description, root_cause, resolution, source]
+    id_column: id
+  machine_detail:
+    agent: false
+    sql: >
+      select id, name, type, line, vendor, model, install_date, status, criticality
+      from machines where id = %(id)s
+    params:
+      id: { type: str, required: true }
+    returns: [id, name, type, line, vendor, model, install_date, status, criticality]
+    id_column: id
+  kpi_open_events:
+    agent: false
+    sql: "select count(*)::float8 as value from incidents where status = 'open' and started_at <= %(as_of)s"
+    returns: [value]
+  kpi_mttr_30d:
+    agent: false
+    sql: >
+      select coalesce(avg(downtime_min), 0)::float8 as value from incidents
+      where status = 'resolved' and started_at >= %(as_of)s - interval '30 days' and started_at <= %(as_of)s
+    returns: [value]
+  kpi_top_failing:
+    agent: false
+    sql: >
+      select count(*)::float8 as value, machine_id as label from incidents
+      where started_at >= %(as_of)s - interval '7 days' and started_at <= %(as_of)s
+      group by machine_id order by value desc, machine_id limit 1
+    returns: [value, label]
 kpis:
   - { key: open_events, label: "Open incidents", query: kpi_open_events, format: int, better: lower }
   - { key: mttr, label: "MTTR (30d)", query: kpi_mttr_30d, format: "0.0", unit: "min", better: lower }

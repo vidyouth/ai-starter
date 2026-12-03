@@ -8,20 +8,50 @@ from pathlib import Path
 
 from app.config import get_settings
 from app.domain.loader import DomainError, load_domain
+from app.domain.models import DomainPack
 
 
-def check_domain(domain_id: str) -> int:
+def check_domain(domain_id: str, no_db: bool = False) -> int:
+    """Schema check (always) plus EXPLAIN of every query against the DB (unless --no-db)."""
     try:
         loaded = load_domain(domain_id)
     except DomainError as e:
         print(f"FAIL: {e}", file=sys.stderr)
         return 1
     p = loaded.pack
-    # TODO(stub): SQL EXPLAIN against the DB and returns-vs-columns check land in M2.
-    print(
-        f"OK: domain {p.id!r} v{p.version}: {len(p.queries)} queries, {len(p.kpis)} kpis, "
-        f"{len(p.charts)} charts, {len(p.entities)} entities (schema check only)"
+    summary = (
+        f"domain {p.id!r} v{p.version}: {len(p.queries)} queries, {len(p.kpis)} kpis, "
+        f"{len(p.charts)} charts, {len(p.entities)} entities"
     )
+    if no_db:
+        print(f"OK: {summary} (schema check only, --no-db)")
+        return 0
+    if sys.platform == "win32":  # psycopg async cannot run on the ProactorEventLoop
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    return asyncio.run(_check_domain_db(loaded.pack, summary))
+
+
+async def _check_domain_db(pack: DomainPack, summary: str) -> int:
+    from app.db.pool import create_pool
+    from app.domain.check import check_pack_against_db
+
+    pool = create_pool(get_settings().database_url)
+    if pool is None:
+        print("FAIL: DATABASE_URL not set (use --no-db for the schema check only)", file=sys.stderr)
+        return 1
+    try:
+        await pool.open(wait=True, timeout=10)
+        errors = await check_pack_against_db(pool, pack)
+    except Exception as e:  # class name only: driver messages can echo the connection string
+        print(f"FAIL: cannot reach the database ({type(e).__name__})", file=sys.stderr)
+        return 1
+    finally:
+        await pool.close()
+    if errors:
+        for err in errors:
+            print(f"FAIL: {err}", file=sys.stderr)
+        return 1
+    print(f"OK: {summary}; EXPLAINed {len(pack.queries)} queries, returns match columns")
     return 0
 
 
@@ -195,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     cd = sub.add_parser("check-domain", help="validate domain/<id>/ without starting the server")
     cd.add_argument("--domain", default=None, help="pack id (default: DOMAIN setting)")
+    cd.add_argument("--no-db", action="store_true", help="schema check only, skip EXPLAIN")
     ig = sub.add_parser("ingest", help="ingest .pdf/.md/.txt files (source=seed, idempotent)")
     ig.add_argument("paths", nargs="*", help="files or directories")
     ig.add_argument(
@@ -212,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     cr.add_argument("--write", action="store_true", help="write thresholds into domain.yaml")
     args = parser.parse_args(argv)
     if args.command == "check-domain":
-        return check_domain(args.domain or get_settings().domain)
+        return check_domain(args.domain or get_settings().domain, args.no_db)
     if args.command == "ingest":
         if sys.platform == "win32":  # psycopg async cannot run on the ProactorEventLoop
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
