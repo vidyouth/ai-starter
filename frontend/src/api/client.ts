@@ -75,6 +75,42 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   return (await res.json()) as T
 }
 
+export interface UploadOptions {
+  field?: string
+  onProgress?: (fraction: number) => void
+  signal?: AbortSignal
+}
+
+/**
+ * Multipart POST with upload progress. fetch cannot report upload progress, so this uses
+ * XMLHttpRequest. Resolves the parsed JSON body; throws ApiException on non-2xx.
+ */
+export function upload<T>(path: string, files: File[], opts: UploadOptions = {}): Promise<T> {
+  const { field = 'files', onProgress, signal } = opts
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', buildUrl(path))
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total)
+    }
+    xhr.onerror = () => reject(new ApiException(0, 'internal_error', 'Network error: the server could not be reached.'))
+    xhr.onabort = () => reject(new DOMException('Upload aborted', 'AbortError'))
+    xhr.onload = () => {
+      const res = new Response(xhr.responseText || null, { status: xhr.status })
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(1)
+        res.json().then((v: unknown) => resolve(v as T), reject)
+      } else {
+        void toApiException(res).then(reject)
+      }
+    }
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+    const body = new FormData()
+    for (const f of files) body.append(field, f)
+    xhr.send(body)
+  })
+}
+
 export const api = {
   get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) =>
     request<T>(path, { query, signal }),

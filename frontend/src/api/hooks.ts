@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
-import { api } from './client'
-import type { ChunkOut, DomainPublic, HealthResponse } from './types'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { shouldPoll } from '@/features/documents/logic'
+import { api, upload } from './client'
+import type { ChunkList, ChunkOut, DocumentList, DomainPublic, HealthResponse, UploadResponse } from './types'
 
 export const queryKeys = {
+  documents: ['documents'] as const,
+  docChunks: (docId: string) => ['documents', docId, 'chunks'] as const,
   health: ['health'] as const,
   domain: ['domain'] as const,
   chunk: (id: string) => ['chunk', id] as const,
@@ -31,5 +34,53 @@ export function useChunk(id: string | null) {
     queryFn: ({ signal }) => api.get<ChunkOut>(`/api/chunks/${encodeURIComponent(id ?? '')}`, undefined, signal),
     enabled: id !== null,
     staleTime: Infinity,
+  })
+}
+
+export const POLL_MS = 1500
+
+/** Document list; polls every 1.5 s while any document is processing (API #6, L1). */
+export function useDocuments() {
+  return useQuery({
+    queryKey: queryKeys.documents,
+    queryFn: ({ signal }) => api.get<DocumentList>('/api/documents', undefined, signal),
+    refetchInterval: (query) => (shouldPoll(query.state.data?.items) ? POLL_MS : false),
+  })
+}
+
+export function useUploadDocuments(onProgress?: (fraction: number) => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (files: File[]) => upload<UploadResponse>('/api/documents', files, { onProgress }),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.documents }),
+  })
+}
+
+export function useDeleteDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/documents/${encodeURIComponent(id)}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.documents }),
+  })
+}
+
+export const CHUNK_PAGE = 50
+
+/** Chunks of one document, 50 at a time; fetched only while the sheet is open. */
+export function useDocChunks(docId: string | null) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.docChunks(docId ?? ''),
+    queryFn: ({ pageParam, signal }) =>
+      api.get<ChunkList>(
+        `/api/documents/${encodeURIComponent(docId ?? '')}/chunks`,
+        { offset: pageParam, limit: CHUNK_PAGE },
+        signal,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0)
+      return loaded < last.total && last.items.length > 0 ? loaded : undefined
+    },
+    enabled: docId !== null,
   })
 }
