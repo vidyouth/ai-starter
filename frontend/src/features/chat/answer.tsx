@@ -1,14 +1,15 @@
 import { useMemo, useState, type ComponentProps } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { BookOpen, CircleAlert, RotateCcw } from 'lucide-react'
+import { BookOpen, CircleAlert, Database, RotateCcw } from 'lucide-react'
 import { useChunk } from '@/api/hooks'
-import type { Citation, FinalEvent } from '@/api/types'
+import type { Citation, DataRef, FinalEvent } from '@/api/types'
 import { Bone } from '@/components/shell/states'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { evidenceFrom, linkifyMarkers, MARKER_SCHEME, NO_EVIDENCE, parseMarkers, readMarkerHref } from '@/lib/markers'
+import { ConfidenceIndicator, RefusalNote } from './confidence'
 import { headingPath, InvalidRef, RefLabel, SourceChip, StubChip, similarityLabel } from './citation-chip'
 
 export const PROSE =
@@ -82,11 +83,19 @@ function SourceSheet({ citation, onClose }: { citation: Citation | null; onClose
 }
 
 /** Cited chunks below the answer: ref, doc title, heading path, similarity. */
-function Sources({ citations, onOpen }: { citations: Citation[]; onOpen: (c: Citation) => void }) {
+function Sources({
+  citations,
+  onOpen,
+  title = 'Sources',
+}: {
+  citations: Citation[]
+  onOpen: (c: Citation) => void
+  title?: string
+}) {
   if (citations.length === 0) return null
   return (
-    <section aria-label="Sources" className="max-w-[68ch] border-t border-edge pt-2">
-      <h3 className="mb-1 text-caption text-ink-muted">Sources</h3>
+    <section aria-label={title} className="max-w-[68ch] border-t border-edge pt-2">
+      <h3 className="mb-1 text-caption text-ink-muted">{title}</h3>
       <ul className="grid gap-0.5">
         {citations.map((c) => (
           <li key={c.ref}>
@@ -112,19 +121,49 @@ function Sources({ citations, onOpen }: { citations: Citation[]; onOpen: (c: Cit
   )
 }
 
+/**
+ * Data refs behind the answer: id + label.
+ * TODO(stub): T52 replaces this with the R drawer (record fields, click to open); rendered only when refs exist.
+ */
+export function Records({ refs }: { refs: DataRef[] }) {
+  if (refs.length === 0) return null
+  return (
+    <section aria-label="Records" className="max-w-[68ch] border-t border-edge pt-2">
+      <h3 className="mb-1 text-caption text-ink-muted">Records</h3>
+      <ul className="grid gap-0.5">
+        {refs.map((r) => (
+          <li
+            key={r.ref}
+            className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-2 px-1 py-1.5"
+          >
+            <span className="flex items-center gap-1 font-mono text-[12px] text-ink">
+              <Database className="size-3 shrink-0 text-ink-2" strokeWidth={1.5} aria-hidden="true" />
+              <RefLabel text={r.ref} />
+            </span>
+            <span className="min-w-0 text-data text-ink">{r.label}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Final answer: markdown with evidence markers turned into chips, plus Sources and the source Sheet. */
 export function Answer({ content, final }: { content: string; final: FinalEvent | null }) {
   const [open, setOpen] = useState<Citation | null>(null)
   const evidence = useMemo(() => (final ? evidenceFrom(final) : NO_EVIDENCE), [final])
   const markdown = useMemo(() => linkifyMarkers(content, evidence), [content, evidence])
   const bySRef = useMemo(() => new Map((final?.citations ?? []).map((c) => [c.ref, c])), [final])
+  const refused = final?.refused === true
   const cited = useMemo(() => {
+    // A refusal cites nothing, so the nearest sources it carries are listed instead.
+    if (refused) return final?.citations ?? []
     const seen = new Set<string>()
     for (const s of parseMarkers(content, evidence)) {
       if (s.type === 'marker' && s.kind === 'S' && s.valid) seen.add(s.ref)
     }
     return (final?.citations ?? []).filter((c) => seen.has(c.ref))
-  }, [content, evidence, final])
+  }, [content, evidence, final, refused])
 
   // Stable identity: a new component type per render would remount every chip.
   const components = useMemo<Components>(() => {
@@ -153,7 +192,10 @@ export function Answer({ content, final }: { content: string; final: FinalEvent 
             {markdown}
           </ReactMarkdown>
         </div>
-        <Sources citations={cited} onOpen={setOpen} />
+        {final && refused && <RefusalNote />}
+        {final && !refused && final.confidence && <ConfidenceIndicator confidence={final.confidence} critic={final.critic} />}
+        <Sources citations={cited} onOpen={setOpen} title={refused ? 'Nearest sources' : 'Sources'} />
+        {final && !refused && <Records refs={final.data_refs} />}
       </div>
       <SourceSheet citation={open} onClose={() => setOpen(null)} />
     </TooltipProvider>

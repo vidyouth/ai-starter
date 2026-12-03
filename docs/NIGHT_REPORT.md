@@ -30,6 +30,8 @@
 | 03:40 | T28 | pass (155 passed 5 skipped, ruff, check-domain OK; calibrate-retrieval: off-topic max 0.529 < min 0.62, answerable 10/10 >= min, strong 0.75; HNSW chosen naturally on 45 real chunks, 0.47 ms) | see git log | Only 16 questions, off-topic far from domain: a near-domain off-topic question might score ~0.6. ARCHITECTURE.md line ~283 still shows old 0.55/0.78 'OPEN QUESTION' (docs outside my scope, update it). ADR-20 added to DECISIONS.md |
 | 03:55 | T29 | pass with gaps (57 vitest incl 15 parser tests, lint, tsc; Playwright via MCP on a mocked route, screenshots docs/screens/t29-*) | see git log | No committed Playwright spec and no live Gemini check. t29-empty-1440.png is stale (pre Sources-row fix). Frontend now sends mode=rag by default. Domain wording in copilot panel now from domain.vocabulary (reviewer #5). R/K chips are TODO(stub) until T52 |
 | 04:00 | T34 | pass (171 passed 6 skipped, ruff; check-domain live OK: 13 queries EXPLAINed, returns match columns) | see git log | KPI query returning 0 rows passes silently on an unseeded DB. ParamSpec lacks enum/date from API.md ParamSpec: decide in T36. Unreachable-DB path of check-domain untested |
+| 04:20 | T30 | pass (65 vitest incl 9 new component specs, lint, tsc; 8 screenshots docs/screens/t30-*) | see git log | Last tweak (gauge first grey zone lightened) not re-shot. 4 Playwright console errors not read (probably unmocked /api calls). Records list TODO(stub) until T52 |
+| 04:22 | chore | Supabase MCP set read_only=true in .mcp.json + CLAUDE.md rule (user request) | efae4f9 | Takes effect after MCP reconnect. Cleanup now via psycopg/pytest only |
 
 ## Morning summary
 
