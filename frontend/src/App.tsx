@@ -6,6 +6,7 @@ import Dashboard from '@/pages/Dashboard'
 import Documents from '@/pages/Documents'
 import Evals from '@/pages/Evals'
 import NotFound from '@/pages/NotFound'
+import RunDetailPage from '@/pages/RunDetail'
 import Runs from '@/pages/Runs'
 
 // TODO(stub): dev-only timeline fixtures (T50), remove before M2 verify. Tree-shaken from production builds.
@@ -24,6 +25,7 @@ function App() {
         <Route path="documents" element={<Documents />} />
         <Route path="evals" element={<Evals />} />
         <Route path="runs" element={<Runs />} />
+        <Route path="runs/:id" element={<RunDetailPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

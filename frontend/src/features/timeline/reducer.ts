@@ -42,7 +42,7 @@ function blankStep(
 ): TimelineStep {
   return {
     stepId: null, state: 'pending', startMs: null, endMs: null, dependsOn: [], wave: 0, rail: 0,
-    args: null, summary: null, refs: [], error: null, mismatches: [], ...partial,
+    args: null, summary: null, preview: null, refs: [], error: null, mismatches: [], ...partial,
   }
 }
 
@@ -206,7 +206,7 @@ export function timelineReducer(state: TimelineState, ev: SseEvent): TimelineSta
         const startMs = cur?.startMs ?? Math.max(0, at - d.duration_ms)
         const base: Partial<TimelineStep> = {
           state: d.ok ? 'done' : 'failed', startMs, endMs: startMs + d.duration_ms,
-          summary: d.summary, refs: d.refs, error: d.error,
+          summary: d.summary, preview: d.preview, refs: d.refs, error: d.error,
         }
         return cur
           ? patchStep(it, key, base)

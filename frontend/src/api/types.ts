@@ -177,7 +177,7 @@ export interface Plan { action: "execute" | "redraft"; steps: PlanStep[]; ration
 
 // ---------- runs ----------
 export interface RunSummary {
-  id: UUID; created_at: ISODateTime; question: string; mode: ChatMode; status: "ok" | "error" | "cancelled";
+  id: UUID; created_at: ISODateTime; question: string; mode: ChatMode; status: "ok" | "error" | "cancelled" | "running";   // "running" is returned by the backend but missing from API.md
   refused: boolean; confidence_band: Confidence["band"] | null; critic_verdict: "pass" | "fail" | null;
   iterations: number; latency_ms: number | null; source: "chat" | "eval";
 }

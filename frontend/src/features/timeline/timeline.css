@@ -17,7 +17,7 @@
 
 .sfc-row { position: relative; min-height: 22px; }
 .sfc-rl { position: relative; }
-.sfc-tc { min-width: 0; padding: 5px 0 7px; }
+.sfc-tc { min-width: 0; max-width: 100%; padding: 5px 0 7px; }
 
 /* Trace column: shared axis with quarter gridlines. Hidden below 640 px (DESIGN 4.5). */
 .sfc-trace {
@@ -123,6 +123,11 @@
   display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--color-ink-muted);
 }
 .sfc-iter .sfc-tc::after { content: ""; flex: 1; height: 1px; background: var(--color-edge); }
+
+/* Run detail: full width, trace column widens to 40% (DESIGN 3.5). */
+@media (min-width: 640px) {
+  .sfc-wide .sfc-cols { grid-template-columns: 32px minmax(0, 1fr) 40%; }
+}
 
 /* ---- narrow viewport: copilot is a full-width sheet, trace column hidden ---- */
 @media (max-width: 639px) {

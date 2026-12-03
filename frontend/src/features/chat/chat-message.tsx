@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, History, RotateCcw } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { AgentTimeline } from '@/features/timeline/agent-timeline'
 import { Answer, PROSE } from './answer'
@@ -78,7 +79,7 @@ export function AssistantMessage({
           )}
         </div>
       )}
-      {status === 'done' && (replay || latencyMs !== null) && (
+      {status === 'done' && (replay || latencyMs !== null || timeline.runId !== null) && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
           {replay && (
             <span className="inline-flex items-center gap-1 rounded-chip border border-info/40 px-1.5 py-0.5 text-info">
@@ -87,6 +88,14 @@ export function AssistantMessage({
             </span>
           )}
           {latencyMs !== null && <span className="tabular">{(latencyMs / 1000).toFixed(1)} s</span>}
+          {timeline.runId && (
+            <Link
+              to={`/runs/${timeline.runId}`}
+              className="rounded-chip text-info underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-agent"
+            >
+              View run
+            </Link>
+          )}
         </p>
       )}
     </div>

@@ -9,6 +9,7 @@ import type {
   NodeName,
   NoticeEvent,
   NumberMismatch,
+  ToolResultEvent,
   ToolName,
 } from '@/api/types'
 
@@ -35,6 +36,8 @@ export interface TimelineStep {
   rail: number
   args: Record<string, unknown> | null
   summary: string | null
+  /** Result preview from tool_result (rows truncated to 10); shown in the run detail inspector. */
+  preview: ToolResultEvent['preview']
   refs: string[]
   error: string | null
   mismatches: NumberMismatch[]

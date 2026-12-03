@@ -9,6 +9,7 @@ import {
   statusAnnouncement, stepDuration, stepLabel,
 } from './labels'
 import { allSteps } from './reducer'
+import { StepInspector } from './step-inspector'
 import { buildRows, type RailFlags, type Row } from './rows'
 import type { ArchivedDraft, TimelineState, TimelineStep } from './types'
 import './timeline.css'
@@ -19,6 +20,8 @@ export interface AgentTimelineProps {
   archived?: boolean
   /** Shows a Replay button in the header when provided. */
   onReplay?: () => void
+  /** Run detail: full-width layout (trace column 40%) and expandable tool arguments and results. */
+  detail?: boolean
   className?: string
 }
 
@@ -40,7 +43,7 @@ function axisMax(state: TimelineState, elapsed: number): number {
   return Math.max(state.durationMs ?? 0, known, state.status === 'running' ? elapsed : 0, 1)
 }
 
-export function AgentTimeline({ state, archived = false, onReplay, className }: AgentTimelineProps) {
+export function AgentTimeline({ state, archived = false, onReplay, detail = false, className }: AgentTimelineProps) {
   const elapsed = useRunClock(state)
   const axis = axisMax(state, elapsed)
   const rows = useMemo(() => buildRows(state), [state])
@@ -54,19 +57,19 @@ export function AgentTimeline({ state, archived = false, onReplay, className }: 
   }
 
   const body = (
-    <TimelineBody state={state} rows={rows} axis={axis} announce={!archived} onReplay={archived ? undefined : onReplay} />
+    <TimelineBody state={state} rows={rows} axis={axis} announce={!archived} onReplay={archived ? undefined : onReplay} detail={detail} />
   )
 
   if (!archived) {
     return (
-      <section aria-label="Agent run" className={cn('sfc relative rounded-panel border border-edge bg-well px-3 pt-3 pb-2 shadow-well', className)}>
+      <section aria-label="Agent run" className={cn('sfc relative rounded-panel border border-edge bg-well px-3 pt-3 pb-2 shadow-well', detail && 'sfc-wide', className)}>
         {body}
       </section>
     )
   }
 
   return (
-    <Collapsible className={cn('sfc group relative rounded-panel border border-edge bg-well shadow-well', className)}>
+    <Collapsible className={cn('sfc group relative rounded-panel border border-edge bg-well shadow-well', detail && 'sfc-wide', className)}>
       <CollapsibleTrigger
         className="flex w-full items-center gap-2 rounded-panel px-3 py-2 text-left text-caption text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-agent"
       >
@@ -79,8 +82,8 @@ export function AgentTimeline({ state, archived = false, onReplay, className }: 
 }
 
 function TimelineBody({
-  state, rows, axis, announce, onReplay,
-}: { state: TimelineState; rows: Row[]; axis: number; announce: boolean; onReplay?: () => void }) {
+  state, rows, axis, announce, onReplay, detail,
+}: { state: TimelineState; rows: Row[]; axis: number; announce: boolean; onReplay?: () => void; detail: boolean }) {
   const running = state.status === 'running'
   const loading = running && rows.length === 0
   const lastStep = rows.findLast((r) => r.kind === 'step')
@@ -115,7 +118,7 @@ function TimelineBody({
         </div>
       ) : (
         <ol className="m-0 list-none p-0">
-          {rows.map((row) => <TimelineRow key={row.key} row={row} state={state} axis={axis} />)}
+          {rows.map((row) => <TimelineRow key={row.key} row={row} state={state} axis={axis} detail={detail} />)}
         </ol>
       )}
 
@@ -147,7 +150,7 @@ function Rail({ flags, branch, lit }: { flags: RailFlags; branch?: 'b'; lit?: bo
   )
 }
 
-function TimelineRow({ row, state, axis }: { row: Row; state: TimelineState; axis: number }) {
+function TimelineRow({ row, state, axis, detail }: { row: Row; state: TimelineState; axis: number; detail: boolean }) {
   switch (row.kind) {
     case 'par':
       return (
@@ -179,11 +182,11 @@ function TimelineRow({ row, state, axis }: { row: Row; state: TimelineState; axi
         </li>
       )
     case 'step':
-      return <StepRow row={row} state={state} axis={axis} />
+      return <StepRow row={row} state={state} axis={axis} detail={detail} />
   }
 }
 
-function StepRow({ row, state, axis }: { row: Extract<Row, { kind: 'step' }>; state: TimelineState; axis: number }) {
+function StepRow({ row, state, axis, detail }: { row: Extract<Row, { kind: 'step' }>; state: TimelineState; axis: number; detail: boolean }) {
   const { step } = row
   const dur = stepDuration(step)
   const bad = step.state === 'failed'
@@ -204,6 +207,7 @@ function StepRow({ row, state, axis }: { row: Extract<Row, { kind: 'step' }>; st
         </div>
         <div className="sfc-detail mt-0.5 text-caption text-ink-2" data-bad={bad}>
           <StepDetail step={step} state={state} row={row} archived={archived} />
+          {detail && <StepInspector step={step} />}
         </div>
       </div>
       <div className="sfc-trace" aria-hidden>

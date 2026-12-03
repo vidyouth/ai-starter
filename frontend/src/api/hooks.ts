@@ -8,6 +8,8 @@ import type {
   DomainPublic,
   HealthResponse,
   RecordDetail,
+  RunDetail,
+  RunSummary,
   UploadResponse,
 } from './types'
 
@@ -18,6 +20,8 @@ export const queryKeys = {
   domain: ['domain'] as const,
   chunk: (id: string) => ['chunk', id] as const,
   record: (id: string) => ['record', id] as const,
+  runs: (limit: number) => ['runs', limit] as const,
+  run: (id: string) => ['run', id] as const,
 }
 
 export function useHealth() {
@@ -114,5 +118,25 @@ export function useDocChunks(docId: string | null) {
       return loaded < last.total && last.items.length > 0 ? loaded : undefined
     },
     enabled: docId !== null,
+  })
+}
+
+export const RUNS_LIMIT = 50
+
+/** Run history, newest first (API #4). Chat runs only: eval runs have their own page. */
+export function useRuns(limit: number = RUNS_LIMIT) {
+  return useQuery({
+    queryKey: queryKeys.runs(limit),
+    queryFn: ({ signal }) => api.get<RunSummary[]>('/api/runs', { limit, source: 'chat' }, signal),
+  })
+}
+
+/** One stored run with its trace (API #5). A 404 is final, so it is not retried. */
+export function useRun(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.run(id ?? ''),
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => api.get<RunDetail>(`/api/runs/${encodeURIComponent(id ?? '')}`, undefined, signal),
+    retry: (count, err) => !(err instanceof ApiException && err.status === 404) && count < 1,
   })
 }
