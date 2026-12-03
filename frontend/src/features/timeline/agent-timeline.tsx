@@ -59,14 +59,14 @@ export function AgentTimeline({ state, archived = false, onReplay, className }: 
 
   if (!archived) {
     return (
-      <section aria-label="Agent run" className={cn('sfc rounded-panel border border-edge bg-well px-3 pt-3 pb-2 shadow-well', className)}>
+      <section aria-label="Agent run" className={cn('sfc relative rounded-panel border border-edge bg-well px-3 pt-3 pb-2 shadow-well', className)}>
         {body}
       </section>
     )
   }
 
   return (
-    <Collapsible className={cn('sfc group rounded-panel border border-edge bg-well shadow-well', className)}>
+    <Collapsible className={cn('sfc group relative rounded-panel border border-edge bg-well shadow-well', className)}>
       <CollapsibleTrigger
         className="flex w-full items-center gap-2 rounded-panel px-3 py-2 text-left text-caption text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-agent"
       >
@@ -222,16 +222,22 @@ function TraceBar({ step, axis }: { step: TimelineStep; axis: number }) {
   return <span className="sfc-bar" style={{ left: `${left}%`, width: tick ? '2px' : `${width}%` }} />
 }
 
+const MAX_REF_CHIPS = 6
+
 function RefChips({ refs }: { refs: readonly string[] }) {
   if (refs.length === 0) return null
+  const all = compressRefs(refs)
+  const shown = all.slice(0, MAX_REF_CHIPS)
+  const hidden = all.length - shown.length
   return (
     <>
       <span aria-hidden className="mx-1 text-ink-muted">→</span>
-      {compressRefs(refs).map((r) => (
+      {shown.map((r) => (
         <span key={r} className="mx-px inline-flex h-5 items-center rounded-chip border border-edge bg-raised px-1.5 font-mono text-[11.5px] leading-none text-ink-2">
           <span className="text-agent">{r.slice(0, 1)}</span>{r.slice(1)}
         </span>
       ))}
+      {hidden > 0 && <span className="ml-1 text-ink-muted">+{hidden} more</span>}
     </>
   )
 }

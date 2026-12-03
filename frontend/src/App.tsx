@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import { Toaster } from '@/components/ui/sonner'
 import { AppShell } from '@/components/shell/app-shell'
 import Dashboard from '@/pages/Dashboard'
 import Documents from '@/pages/Documents'
@@ -12,6 +13,8 @@ const DevTimeline = import.meta.env.DEV ? lazy(() => import('@/pages/DevTimeline
 
 function App() {
   return (
+    <>
+    <Toaster position="top-center" />
     <Routes>
       {DevTimeline && (
         <Route path="dev/timeline" element={<Suspense fallback={null}><DevTimeline /></Suspense>} />
@@ -24,6 +27,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </>
   )
 }
 

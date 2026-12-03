@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, History, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AgentTimeline } from '@/features/timeline/agent-timeline'
 import { Answer, PROSE } from './answer'
 import type { ChatMessage } from './use-chat-stream'
 
@@ -42,12 +43,16 @@ function Caret() {
   return <span aria-hidden="true" className="ml-0.5 inline-block h-[1.05em] w-0.5 translate-y-[0.15em] animate-pulse bg-agent" />
 }
 
-export function AssistantMessage({ message, onRetry }: { message: ChatMessage; onRetry: () => void }) {
-  const { status, content, error, replay, latencyMs, final } = message
+export function AssistantMessage({
+  message, onRetry, latest = true,
+}: { message: ChatMessage; onRetry: () => void; /** Older runs collapse to one line. */ latest?: boolean }) {
+  const { status, content, error, replay, latencyMs, final, timeline } = message
   const streaming = status === 'streaming'
+  const hasRun = timeline.status !== 'idle'
   return (
     <div className="flex flex-col gap-2" aria-busy={status === 'thinking' || streaming}>
-      {status === 'thinking' && <Thinking />}
+      {hasRun && <AgentTimeline state={timeline} archived={!latest} />}
+      {status === 'thinking' && !hasRun && <Thinking />}
       {content !== '' &&
         (status === 'done' ? (
           <Answer content={content} final={final} />

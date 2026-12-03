@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, MessageSquare, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, MessageSquare, Plus, Square, X, Zap } from 'lucide-react'
+import { toast } from 'sonner'
 import { useDomain, useHealth } from '@/api/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { AssistantMessage, UserMessage } from '@/features/chat/chat-message'
 import { useChatStream } from '@/features/chat/use-chat-stream'
 import { Bone, ErrorState } from './states'
 
-/** Copilot column (rag mode): suggested questions, thread, streamed answer, input. */
+/** Copilot column (agent mode): suggested questions, thread, streamed answer, input. */
 export function CopilotPanel({ onClose }: { onClose?: () => void }) {
   const domain = useDomain()
   const health = useHealth()
-  const chat = useChatStream()
+  const [faultInjection, setFaultInjection] = useState(false)
+  const chat = useChatStream(undefined, {
+    mode: 'agent',
+    faultInjection,
+    onNotice: (n) => (n.level === 'warning' ? toast.warning(n.message) : toast.info(n.message)),
+  })
   const [draft, setDraft] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
@@ -108,11 +115,11 @@ export function CopilotPanel({ onClose }: { onClose?: () => void }) {
           </div>
         ) : (
           <div className="flex flex-col gap-4" aria-live="polite" data-testid="chat-thread">
-            {chat.messages.map((m) =>
+            {chat.messages.map((m, i) =>
               m.role === 'user' ? (
                 <UserMessage key={m.id} message={m} />
               ) : (
-                <AssistantMessage key={m.id} message={m} onRetry={chat.retry} />
+                <AssistantMessage key={m.id} message={m} onRetry={chat.retry} latest={i === chat.messages.length - 1} />
               ),
             )}
           </div>
@@ -168,7 +175,19 @@ export function CopilotPanel({ onClose }: { onClose?: () => void }) {
             </Button>
           )}
         </div>
-        <p className="mt-1.5 text-caption text-ink-muted">Enter to send, Shift+Enter for a new line.</p>
+        <div className="mt-1.5 flex items-center justify-between gap-3 text-caption text-ink-muted">
+          <p>Enter to send, Shift+Enter for a new line.</p>
+          <label htmlFor="fault-injection" className="flex shrink-0 cursor-pointer items-center gap-1.5 text-ink-2">
+            <Zap className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+            Inject a fault
+            <Switch
+              id="fault-injection"
+              checked={faultInjection}
+              disabled={chat.running}
+              onCheckedChange={setFaultInjection}
+            />
+          </label>
+        </div>
       </form>
     </div>
   )

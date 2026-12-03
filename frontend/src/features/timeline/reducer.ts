@@ -287,6 +287,14 @@ export function reduceEvents(
   return events.reduce(timelineReducer, from)
 }
 
+/** Client-side Stop: the connection is gone, so no `done` event will arrive. */
+export function cancelTimeline(state: TimelineState): TimelineState {
+  if (state.status !== 'running') return state
+  const last = allSteps(state).reduce((m, st) => Math.max(m, st.endMs ?? st.startMs ?? 0), 0)
+  const at = state.startedAtMs === null ? last : Math.max(last, Date.now() - state.startedAtMs)
+  return { ...closeActive(state, at, 'failed'), status: 'cancelled', durationMs: state.durationMs ?? at }
+}
+
 export const isTerminal = (s: TimelineState): boolean =>
   s.status === 'done' || s.status === 'refused' || s.status === 'error' || s.status === 'cancelled'
 

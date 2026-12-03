@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiException } from '@/api/client'
 import type { SseEvent } from '@/api/sse'
 import type { ChatRequest } from '@/api/types'
+import { criticFailThenPassStream, errorStream, successStream } from '@/features/timeline/fixtures'
+import { initialTimelineState } from '@/features/timeline/reducer'
 import { toHistory, useChatStream, type ChatMessage, type ChatStreamFn } from './use-chat-stream'
 
 const base = { run_id: 'r1', seq: 1, ts: '2026-12-02T10:00:00Z' }
@@ -93,7 +95,7 @@ describe('useChatStream', () => {
     await waitFor(() => expect(result.current.messages[1].status).toBe('done'))
     expect(result.current.messages).toHaveLength(2)
     expect(calls.map((c) => c.message)).toEqual(['why?', 'why?'])
-    expect(calls[1].mode).toBe('rag')
+    expect(calls[1].mode).toBe('agent')
   })
 
   it('maps pre-stream ApiException and dropped connections to errors', async () => {
@@ -147,9 +149,117 @@ describe('useChatStream', () => {
   })
 })
 
+describe('useChatStream agent mode', () => {
+  const scripted = (events: SseEvent[]): ChatStreamFn => () => script(events)
+
+  it('sends mode agent explicitly and the fault option only when switched on', async () => {
+    const calls: ChatRequest[] = []
+    const fn: ChatStreamFn = (req) => {
+      calls.push(req)
+      return script(successStream())
+    }
+    const off = renderHook(() => useChatStream(fn))
+    act(() => off.result.current.send('q'))
+    await waitFor(() => expect(off.result.current.running).toBe(false))
+    const on = renderHook(() => useChatStream(fn, { faultInjection: true }))
+    act(() => on.result.current.send('q'))
+    await waitFor(() => expect(on.result.current.running).toBe(false))
+    expect(calls[0]).toMatchObject({ mode: 'agent' })
+    expect(calls[0].options).toBeUndefined()
+    expect(calls[1].options).toEqual({ fault_injection: true })
+  })
+
+  it('keeps the run timeline on the message and the final answer with its confidence', async () => {
+    const { result } = renderHook(() => useChatStream(scripted(successStream())))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.running).toBe(false))
+    const m = result.current.messages[1]
+    expect(m.status).toBe('done')
+    expect(m.timeline.status).toBe('done')
+    expect(m.timeline.iterations).toHaveLength(1)
+    expect(m.final?.confidence?.band).toBe('high')
+  })
+
+  it('critic fail yields the jump, archives draft v1 and restarts the live buffer', async () => {
+    const { result } = renderHook(() => useChatStream(scripted(criticFailThenPassStream())))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.running).toBe(false))
+    const { timeline, content } = result.current.messages[1]
+    expect(timeline.iterations).toHaveLength(2)
+    expect(timeline.iterations[0].jump).toMatchObject({ to: 'plan', fromIteration: 1, toIteration: 2 })
+    expect(timeline.archivedDrafts).toHaveLength(1)
+    expect(timeline.archivedDrafts[0]).toMatchObject({ version: 1, text: 'CAP-301 accounts for 62.6% of downtime.' })
+    expect(content).not.toContain('62.6%')
+    expect(content).toContain('41.7%')
+  })
+
+  it('draft_reset empties the streamed text before the next draft arrives', async () => {
+    const events = criticFailThenPassStream()
+    const resetAt = events.findIndex((e) => e.event === 'draft_reset')
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const fn: ChatStreamFn = async function* () {
+      yield* events.slice(0, resetAt + 1)
+      await gate
+    }
+    const { result } = renderHook(() => useChatStream(fn))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.messages[1].timeline.archivedDrafts).toHaveLength(1))
+    expect(result.current.messages[1].content).toBe('')
+    release()
+    await waitFor(() => expect(result.current.running).toBe(false))
+  })
+
+  it('reports only fault_injected and give_up notices', async () => {
+    const events = successStream()
+    const [start, ...rest] = events
+    const notice = (code: 'fault_injected' | 'cache_hit' | 'give_up', seq: number) =>
+      ev('notice', {
+        run_id: start.data.run_id, seq, ts: start.data.ts, level: 'warning', code, message: code,
+      })
+    const withNotices = [start, notice('fault_injected', 0.1), notice('cache_hit', 0.2), notice('give_up', 0.3), ...rest]
+    const onNotice = vi.fn()
+    const { result } = renderHook(() => useChatStream(scripted(withNotices), { onNotice }))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.running).toBe(false))
+    expect(onNotice.mock.calls.map(([n]) => n.code)).toEqual(['fault_injected', 'give_up'])
+  })
+
+  it('shows the forbidden_option stream error without a retry offer', async () => {
+    const events: SseEvent[] = [
+      ev('error', { ...base, code: 'forbidden_option', message: 'Fault injection is not enabled on this server.', retryable: false, node: null }),
+      ev('done', { ...base, seq: 2, status: 'error' }),
+    ]
+    const { result } = renderHook(() => useChatStream(scripted(events), { faultInjection: true }))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.running).toBe(false))
+    expect(result.current.messages[1]).toMatchObject({
+      status: 'error',
+      error: { message: 'Fault injection is not enabled on this server.', retryable: false },
+    })
+  })
+
+  it('marks the run cancelled when Stop aborts a live run', async () => {
+    const events = errorStream().slice(0, 4)
+    const fn: ChatStreamFn = async function* (_req, signal) {
+      yield* events
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
+    }
+    const { result } = renderHook(() => useChatStream(fn))
+    act(() => result.current.send('q'))
+    await waitFor(() => expect(result.current.messages[1].timeline.status).toBe('running'))
+    act(() => result.current.stop())
+    await waitFor(() => expect(result.current.running).toBe(false))
+    const m = result.current.messages[1]
+    expect(m.status).toBe('stopped')
+    expect(m.timeline.status).toBe('cancelled')
+    expect(m.timeline.iterations.flatMap((i) => i.steps).some((s) => s.state === 'active')).toBe(false)
+  })
+})
+
 describe('toHistory', () => {
   const m = (role: 'user' | 'assistant', content: string, status: ChatMessage['status'] = 'done'): ChatMessage => ({
-    id: content + role, role, content, status, error: null, replay: false, latencyMs: null, final: null,
+    id: content + role, role, content, status, error: null, replay: false, latencyMs: null, final: null, timeline: initialTimelineState,
   })
   it('keeps completed pairs only', () => {
     const h = toHistory([m('user', 'a'), m('assistant', 'A'), m('user', 'b'), m('assistant', '', 'error'), m('user', 'c')])
