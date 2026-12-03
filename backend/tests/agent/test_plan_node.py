@@ -3,7 +3,7 @@ violations -> one re-ask then fallback, replan prompt carries the critic feedbac
 
 import pytest
 
-from app.agent.nodes.plan import LlmPlan, PlanDeps, build_messages, plan_node
+from app.agent.nodes.plan import LlmPlan, PlanDeps, build_messages, fallback_plan, plan_node
 from app.agent.state import DataRef, ToolStep, initial_state
 from app.ai.base import LLMError
 from app.ai.fake import FakeLLM
@@ -210,3 +210,9 @@ async def test_step_budget_shrinks_with_tool_calls_used(domain) -> None:
     out = await plan_node(st, PlanDeps(llm, domain))
     assert out.fallback  # 3 steps > 1 remaining
     assert "At most 1 steps" in llm.calls[0]["messages"][0].content
+
+
+def test_fallback_plan_step_id_avoids_ids_used_in_earlier_iterations(domain):
+    assert fallback_plan("why did it stop?", domain).steps[0].id == "s1"
+    plan = fallback_plan("why did it stop?", domain, frozenset({"s1", "s2"}))
+    assert plan.steps[0].id == "s3"

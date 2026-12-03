@@ -64,15 +64,26 @@ class DraftDeps:
 
 
 def inject_fault(evidence: Evidence) -> tuple[Evidence, tuple[float, float] | None]:
-    """Copy of `evidence` whose K1 value is multiplied by FAULT_FACTOR, plus (real, shown).
-    Returns (unchanged evidence, None) when there is no K1 with a scalar value."""
+    """Copy of `evidence` whose K1 value (or, for a grouped stat, its first group value) is
+    multiplied by FAULT_FACTOR, plus (real, shown). Returns (unchanged evidence, None) when there
+    is no K1, or K1 has neither a scalar value nor groups."""
     stat = evidence.stats.get(FAULT_REF)
-    if stat is None or stat.value is None:
+    if stat is None:
         return evidence, None
-    shown = round(stat.value * FAULT_FACTOR, 4)
-    faulty = evidence.model_copy(deep=True)
-    faulty.stats[FAULT_REF].value = shown
-    return faulty, (stat.value, shown)
+    if stat.value is not None:
+        shown = round(stat.value * FAULT_FACTOR, 4)
+        faulty = evidence.model_copy(deep=True)
+        faulty.stats[FAULT_REF].value = shown
+        return faulty, (stat.value, shown)
+    if stat.groups:  # grouped stat: corrupt the leading group, the one a drafter quotes first
+        real = stat.groups[0].value
+        shown = round(real * FAULT_FACTOR, 4)
+        faulty = evidence.model_copy(deep=True)
+        groups = faulty.stats[FAULT_REF].groups
+        assert groups is not None
+        groups[0].value = shown
+        return faulty, (real, shown)
+    return evidence, None
 
 
 def build_messages(state: AgentState, domain: LoadedDomain, evidence: Evidence) -> list[Message]:

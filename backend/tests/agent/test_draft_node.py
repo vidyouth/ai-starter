@@ -21,7 +21,12 @@ from app.agent.state import AgentState, Evidence, initial_state
 from app.ai.base import LLMError, Message, Usage
 from app.ai.client import BaseLLM
 from app.ai.fake import FakeLLM
-from app.ai.tools.schemas import ComputeStatsResult, QueryRecordsResult, RetrievedChunk
+from app.ai.tools.schemas import (
+    ComputeStatsResult,
+    QueryRecordsResult,
+    RetrievedChunk,
+    StatGroup,
+)
 from app.api.schemas import ChatOptions
 from app.domain.loader import load_domain
 
@@ -248,6 +253,27 @@ async def test_fault_injection_changes_k1_for_drafter_on_v1_only(domain):
     await draft_node(state, deps(domain, llm, events, allow=True))
     assert "[K1] total downtime_min: 124.0 min" in user_text(llm, 1)
     assert len(events.of(NoticeEvent)) == 1
+
+
+async def test_fault_injection_corrupts_first_group_of_a_grouped_stat(domain):
+    state = make_state()
+    state["options"] = ChatOptions(fault_injection=True)
+    k1 = state["evidence"].stats["K1"]
+    k1.value = None
+    k1.groups = [
+        StatGroup(key="asset-a", value=100.0, n=3),
+        StatGroup(key="asset-b", value=50.0, n=2),
+    ]
+    events = Events()
+    llm = FakeLLM(texts=["a"])
+
+    await draft_node(state, deps(domain, llm, events, allow=True))
+    shown = user_text(llm, 0)
+    assert "asset-a: 150.0 (n=3)" in shown and "asset-b: 50.0 (n=2)" in shown
+    assert "asset-a: 100.0" not in shown
+    [notice] = events.of(NoticeEvent)
+    assert notice["code"] == "fault_injected"
+    assert state["evidence"].stats["K1"].groups[0].value == 100.0  # real evidence untouched
 
 
 async def test_no_injection_when_option_off(domain):

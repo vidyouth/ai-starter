@@ -219,15 +219,23 @@ def build_plan(
     return Plan(action="execute", steps=steps, rationale=raw.rationale.strip())
 
 
-def fallback_plan(question: str, domain: LoadedDomain) -> Plan:
-    """Single search_docs step on the question itself: always valid, always useful."""
+def fallback_plan(
+    question: str, domain: LoadedDomain, used_ids: frozenset[str] = frozenset()
+) -> Plan:
+    """Single search_docs step on the question itself: always valid, always useful.
+    The step id avoids ids already used in earlier iterations."""
+    step_id = "s1"
+    n = 1
+    while step_id in used_ids:
+        n += 1
+        step_id = f"s{n}"
     query = question.strip()[:500].ljust(3, ".")
     k = min(domain.pack.agent.retrieval.top_k, 10)
     return Plan(
         action="execute",
         steps=[
             PlanStep(
-                id="s1", tool="search_docs", args=SearchDocsArgs(query=query, k=k), depends_on=[]
+                id=step_id, tool="search_docs", args=SearchDocsArgs(query=query, k=k), depends_on=[]
             )
         ],
         rationale="Fallback: searching the documents for the question as asked.",
@@ -360,4 +368,10 @@ async def plan_node(state: AgentState, deps: PlanDeps) -> PlanOutcome:
                     ),
                 ]
     log.warning("plan fallback (%s)", reason[:300])
-    return PlanOutcome(plan=fallback_plan(state["question"], domain), fallback=True, reason=reason)
+    return PlanOutcome(
+        plan=fallback_plan(
+            state["question"], domain, frozenset(st.step_id for st in state["steps"])
+        ),
+        fallback=True,
+        reason=reason,
+    )
