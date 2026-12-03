@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiException } from '@/api/client'
 import { streamChat, type SseEvent } from '@/api/sse'
-import type { ChatRequest, ChatTurn } from '@/api/types'
+import type { ChatMode, ChatRequest, ChatTurn, FinalEvent } from '@/api/types'
 
 export type AssistantStatus = 'thinking' | 'streaming' | 'done' | 'stopped' | 'error'
 
@@ -20,6 +20,8 @@ export interface ChatMessage {
   /** True when the answer came from a recorded run (DEMO_MODE or replay fallback). */
   replay: boolean
   latencyMs: number | null
+  /** Assistant only: the final event (citations, data refs, stats) once the answer is done. */
+  final: FinalEvent | null
 }
 
 export type ChatStreamFn = (req: ChatRequest, signal?: AbortSignal) => AsyncGenerator<SseEvent>
@@ -30,11 +32,11 @@ let nextId = 0
 const newId = (): string => `m${++nextId}`
 
 function userMessage(content: string): ChatMessage {
-  return { id: newId(), role: 'user', content, status: 'done', error: null, replay: false, latencyMs: null }
+  return { id: newId(), role: 'user', content, status: 'done', error: null, replay: false, latencyMs: null, final: null }
 }
 
 function assistantMessage(): ChatMessage {
-  return { id: newId(), role: 'assistant', content: '', status: 'thinking', error: null, replay: false, latencyMs: null }
+  return { id: newId(), role: 'assistant', content: '', status: 'thinking', error: null, replay: false, latencyMs: null, final: null }
 }
 
 /** Completed user/assistant pairs only; a failed or empty answer is not context. */
@@ -62,10 +64,10 @@ function describeError(e: unknown): ChatFailure {
 }
 
 /**
- * Direct-mode chat over POST /api/chat. Tokens are buffered and flushed once per animation
+ * Chat over POST /api/chat (default mode `rag`, `direct` on request). Tokens are buffered and flushed once per animation
  * frame; `final.answer` replaces the buffer; Stop and unmount abort the request.
  */
-export function useChatStream(streamFn: ChatStreamFn = streamChat) {
+export function useChatStream(streamFn: ChatStreamFn = streamChat, mode: ChatMode = 'rag') {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const messagesRef = useRef<ChatMessage[]>([])
   const abortRef = useRef<AbortController | null>(null)
@@ -102,7 +104,7 @@ export function useChatStream(streamFn: ChatStreamFn = streamChat) {
       }
 
       try {
-        const req: ChatRequest = { message: text, history: toHistory(base.slice(0, -1)), mode: 'direct' }
+        const req: ChatRequest = { message: text, history: toHistory(base.slice(0, -1)), mode }
         for await (const ev of streamFn(req, ac.signal)) {
           if (ev.event === 'token') {
             buffer += ev.data.text
@@ -121,6 +123,7 @@ export function useChatStream(streamFn: ChatStreamFn = streamChat) {
               status: 'done',
               replay: replay || ev.data.demo_replay,
               latencyMs: ev.data.latency_ms,
+              final: ev.data,
             })
           } else if (ev.event === 'error') {
             terminal = true
@@ -156,7 +159,7 @@ export function useChatStream(streamFn: ChatStreamFn = streamChat) {
         }
       }
     },
-    [commit, patch, streamFn],
+    [commit, patch, streamFn, mode],
   )
 
   const send = useCallback(

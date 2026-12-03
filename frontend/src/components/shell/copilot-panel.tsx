@@ -8,7 +8,7 @@ import { AssistantMessage, UserMessage } from '@/features/chat/chat-message'
 import { useChatStream } from '@/features/chat/use-chat-stream'
 import { Bone, ErrorState } from './states'
 
-/** Copilot column (direct mode): suggested questions, thread, streamed answer, input. */
+/** Copilot column (rag mode): suggested questions, thread, streamed answer, input. */
 export function CopilotPanel({ onClose }: { onClose?: () => void }) {
   const domain = useDomain()
   const health = useHealth()
@@ -31,6 +31,10 @@ export function CopilotPanel({ onClose }: { onClose?: () => void }) {
   }
 
   const empty = chat.messages.length === 0
+  const vocab = domain.data?.vocabulary
+  const topics = vocab ? [vocab.event_plural, vocab.entity_plural].filter(Boolean) : []
+  const prompt = topics.length > 0 ? `Ask about ${topics.join(' or ')}.` : 'Ask a question.'
+  const placeholder = vocab?.entity_plural ? `Ask about ${vocab.entity_plural}…` : 'Ask a question…'
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel">
@@ -77,7 +81,7 @@ export function CopilotPanel({ onClose }: { onClose?: () => void }) {
           <div className="flex flex-col items-start gap-3">
             <p className="flex items-center gap-2 text-body text-ink-2">
               <MessageSquare className="size-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
-              Ask about incidents, machines or manuals.
+              {prompt}
             </p>
             {domain.isPending && (
               <div className="grid w-full gap-2">
@@ -136,7 +140,7 @@ export function CopilotPanel({ onClose }: { onClose?: () => void }) {
                 submit(draft)
               }
             }}
-            placeholder="Ask about the line…"
+            placeholder={placeholder}
             rows={2}
             maxLength={2000}
             className="max-h-32 min-h-0 resize-none rounded-control border-control bg-well text-body"

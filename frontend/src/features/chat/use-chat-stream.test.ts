@@ -93,7 +93,7 @@ describe('useChatStream', () => {
     await waitFor(() => expect(result.current.messages[1].status).toBe('done'))
     expect(result.current.messages).toHaveLength(2)
     expect(calls.map((c) => c.message)).toEqual(['why?', 'why?'])
-    expect(calls[1].mode).toBe('direct')
+    expect(calls[1].mode).toBe('rag')
   })
 
   it('maps pre-stream ApiException and dropped connections to errors', async () => {
@@ -149,7 +149,7 @@ describe('useChatStream', () => {
 
 describe('toHistory', () => {
   const m = (role: 'user' | 'assistant', content: string, status: ChatMessage['status'] = 'done'): ChatMessage => ({
-    id: content + role, role, content, status, error: null, replay: false, latencyMs: null,
+    id: content + role, role, content, status, error: null, replay: false, latencyMs: null, final: null,
   })
   it('keeps completed pairs only', () => {
     const h = toHistory([m('user', 'a'), m('assistant', 'A'), m('user', 'b'), m('assistant', '', 'error'), m('user', 'c')])

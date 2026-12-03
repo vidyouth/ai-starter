@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
 import { CircleAlert, History, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Answer, PROSE } from './answer'
 import type { ChatMessage } from './use-chat-stream'
 
 export function UserMessage({ message }: { message: ChatMessage }) {
@@ -42,20 +42,15 @@ function Caret() {
   return <span aria-hidden="true" className="ml-0.5 inline-block h-[1.05em] w-0.5 translate-y-[0.15em] animate-pulse bg-agent" />
 }
 
-const PROSE =
-  'max-w-[68ch] text-body text-ink break-words [&_p+p]:mt-3 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-1 [&_strong]:font-semibold [&_code]:rounded-chip [&_code]:bg-raised [&_code]:px-1 [&_code]:font-mono [&_code]:text-[12.5px]'
-
 export function AssistantMessage({ message, onRetry }: { message: ChatMessage; onRetry: () => void }) {
-  const { status, content, error, replay, latencyMs } = message
+  const { status, content, error, replay, latencyMs, final } = message
   const streaming = status === 'streaming'
   return (
     <div className="flex flex-col gap-2" aria-busy={status === 'thinking' || streaming}>
       {status === 'thinking' && <Thinking />}
       {content !== '' &&
         (status === 'done' ? (
-          <div className={PROSE}>
-            <ReactMarkdown>{content}</ReactMarkdown>
-          </div>
+          <Answer content={content} final={final} />
         ) : (
           <p className={`${PROSE} whitespace-pre-wrap`}>
             {content}
